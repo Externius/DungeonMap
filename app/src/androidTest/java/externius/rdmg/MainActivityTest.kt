@@ -1,9 +1,7 @@
 package externius.rdmg
 
 import android.os.Environment
-import android.os.SystemClock
 import android.widget.Button
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
@@ -17,9 +15,10 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import externius.rdmg.activities.MainActivity
-import externius.rdmg.helpers.MultiSelectMonster
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -39,114 +38,43 @@ class MainActivityTest {
     fun testUI() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                // textViews
-                val dungeonSizeText: TextView? = activity.findViewById(R.id.dungeon_size_text)
-                val dungeonDifficultyText: TextView? = activity.findViewById(R.id.dungeon_difficulty_text)
-                val partyLevelText: TextView? = activity.findViewById(R.id.party_level_text)
-                val partySizeText: TextView? = activity.findViewById(R.id.party_size_text)
-                val roomDensityText: TextView? = activity.findViewById(R.id.room_density_text)
-                val roomSizeText: TextView? = activity.findViewById(R.id.room_size_text)
-                val monsterTypeText: TextView? = activity.findViewById(R.id.monster_type_text)
-                val trapsText: TextView? = activity.findViewById(R.id.traps_text)
-                val roamingMonstersText: TextView? = activity.findViewById(R.id.roaming_monsters_text)
-                val deadEndsText: TextView? = activity.findViewById(R.id.dead_end_text)
-                val corridorsText: TextView? = activity.findViewById(R.id.corridors_text)
-                val themeText: TextView? = activity.findViewById(R.id.theme_text)
-                val treasureValueText: TextView? = activity.findViewById(R.id.treasure_value_text)
-                val itemsRarityText: TextView? = activity.findViewById(R.id.items_rarity_text)
+                val textCheckMap = mapOf(
+                    R.id.dungeon_size_text to R.string.dungeon_size,
+                    R.id.dungeon_difficulty_text to R.string.dungeon_difficulty,
+                    R.id.party_level_text to R.string.party_level,
+                    R.id.party_size_text to R.string.party_size,
+                    R.id.room_density_text to R.string.room_density,
+                    R.id.room_size_text to R.string.room_size,
+                    R.id.monster_type_text to R.string.monster_type,
+                    R.id.traps_text to R.string.traps,
+                    R.id.roaming_monsters_text to R.string.roaming_monsters,
+                    R.id.dead_end_text to R.string.dead_ends,
+                    R.id.corridors_text to R.string.corridors,
+                    R.id.theme_text to R.string.theme_value,
+                    R.id.treasure_value_text to R.string.treasure_value,
+                    R.id.items_rarity_text to R.string.items_rarity
+                )
 
-                assertNotNull(dungeonSizeText)
-                assertNotNull(dungeonDifficultyText)
-                assertNotNull(partyLevelText)
-                assertNotNull(partySizeText)
-                assertNotNull(roomDensityText)
-                assertNotNull(roomSizeText)
-                assertNotNull(monsterTypeText)
-                assertNotNull(trapsText)
-                assertNotNull(roamingMonstersText)
-                assertNotNull(deadEndsText)
-                assertNotNull(corridorsText)
-                assertNotNull(themeText)
-                assertNotNull(treasureValueText)
-                assertNotNull(itemsRarityText)
+                textCheckMap.forEach { (viewId, stringId) ->
+                    val textView: TextView? = activity.findViewById(viewId)
+                    assertNotNull("TextView $viewId should not be null", textView)
+                    assertTrue("TextView $viewId should be shown", textView!!.isShown)
+                    assertEquals(activity.getString(stringId), textView.text)
+                }
 
-                assertTrue(dungeonSizeText!!.isShown)
-                assertTrue(dungeonDifficultyText!!.isShown)
-                assertTrue(partyLevelText!!.isShown)
-                assertTrue(partySizeText!!.isShown)
-                assertTrue(roomDensityText!!.isShown)
-                assertTrue(roomSizeText!!.isShown)
-                assertTrue(monsterTypeText!!.isShown)
-                assertTrue(trapsText!!.isShown)
-                assertTrue(roamingMonstersText!!.isShown)
-                assertTrue(deadEndsText!!.isShown)
-                assertTrue(corridorsText!!.isShown)
-                assertTrue(themeText!!.isShown)
-                assertTrue(treasureValueText!!.isShown)
-                assertTrue(itemsRarityText!!.isShown)
+                val inputIds = listOf(
+                    R.id.dungeon_size, R.id.dungeon_difficulty, R.id.party_level, R.id.party_size,
+                    R.id.room_density, R.id.room_size, R.id.monster_type, R.id.traps,
+                    R.id.roaming_monsters, R.id.dead_end, R.id.corridors, R.id.theme,
+                    R.id.treasure_value, R.id.items_rarity
+                )
 
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.dungeon_size), dungeonSizeText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.dungeon_difficulty), dungeonDifficultyText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.party_level), partyLevelText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.party_size), partySizeText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.room_density), roomDensityText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.room_size), roomSizeText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.monster_type), monsterTypeText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.traps), trapsText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.roaming_monsters), roamingMonstersText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.dead_ends), deadEndsText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.corridors), corridorsText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.theme_value), themeText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.treasure_value), treasureValueText.text)
-                assertEquals(getApplicationContext<android.content.Context>().getString(R.string.items_rarity), itemsRarityText.text)
+                inputIds.forEach { viewId ->
+                    val view: android.view.View? = activity.findViewById(viewId)
+                    assertNotNull("View $viewId should not be null", view)
+                    assertTrue("View $viewId should be shown", view!!.isShown)
+                }
 
-                // spinners
-                val dungeonSize: Spinner? = activity.findViewById(R.id.dungeon_size)
-                val dungeonDifficulty: Spinner? = activity.findViewById(R.id.dungeon_difficulty)
-                val partyLevel: Spinner? = activity.findViewById(R.id.party_level)
-                val partySize: Spinner? = activity.findViewById(R.id.party_size)
-                val roomDensity: Spinner? = activity.findViewById(R.id.room_density)
-                val roomSize: Spinner? = activity.findViewById(R.id.room_size)
-                val monsterType: MultiSelectMonster? = activity.findViewById(R.id.monster_type)
-                val traps: Spinner? = activity.findViewById(R.id.traps)
-                val roamingMonsters: Spinner? = activity.findViewById(R.id.roaming_monsters)
-                val deadEnds: Spinner? = activity.findViewById(R.id.dead_end)
-                val corridors: Spinner? = activity.findViewById(R.id.corridors)
-                val theme: Spinner? = activity.findViewById(R.id.theme)
-                val treasureValue: Spinner? = activity.findViewById(R.id.treasure_value)
-                val itemsRarity: Spinner? = activity.findViewById(R.id.items_rarity)
-
-                assertNotNull(dungeonSize)
-                assertNotNull(dungeonDifficulty)
-                assertNotNull(partyLevel)
-                assertNotNull(partySize)
-                assertNotNull(roomDensity)
-                assertNotNull(roomSize)
-                assertNotNull(monsterType)
-                assertNotNull(traps)
-                assertNotNull(roamingMonsters)
-                assertNotNull(deadEnds)
-                assertNotNull(corridors)
-                assertNotNull(theme)
-                assertNotNull(treasureValue)
-                assertNotNull(itemsRarity)
-
-                assertTrue(dungeonSize!!.isShown)
-                assertTrue(dungeonDifficulty!!.isShown)
-                assertTrue(partyLevel!!.isShown)
-                assertTrue(partySize!!.isShown)
-                assertTrue(roomDensity!!.isShown)
-                assertTrue(roomSize!!.isShown)
-                assertTrue(monsterType!!.isShown)
-                assertTrue(traps!!.isShown)
-                assertTrue(roamingMonsters!!.isShown)
-                assertTrue(deadEnds!!.isShown)
-                assertTrue(corridors!!.isShown)
-                assertTrue(theme!!.isShown)
-                assertTrue(treasureValue!!.isShown)
-                assertTrue(itemsRarity!!.isShown)
-
-                // buttons
                 val generateButton: Button? = activity.findViewById(R.id.generate_button)
                 val loadButton: Button? = activity.findViewById(R.id.load_button)
                 assertNotNull(generateButton)
@@ -161,7 +89,15 @@ class MainActivityTest {
         @JvmStatic
         fun generateDungeon() {
             onView(withId(R.id.generate_button)).perform(click())
-            SystemClock.sleep(2000)
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            device.wait(
+                Until.hasObject(
+                    By.res(
+                        "externius.rdmg",
+                        "dungeon_activity_generate_button"
+                    )
+                ), 5000
+            )
             onView(withId(R.id.dungeon_activity_generate_button)).perform(scrollTo(), click())
         }
 

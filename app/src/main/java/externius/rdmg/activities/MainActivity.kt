@@ -7,35 +7,35 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
 import android.view.Window
 import android.widget.AdapterView
 import android.widget.Spinner
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.isVisible
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.ListAdapter
-import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import externius.rdmg.R
-import externius.rdmg.databinding.ActivityMainBinding
-import externius.rdmg.databinding.ListItemDungeonBinding
-import externius.rdmg.databinding.LoadDungeonsPopupBinding
 import externius.rdmg.database.DungeonConstants
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.database.DungeonSummary
+import externius.rdmg.databinding.ActivityMainBinding
 import externius.rdmg.helpers.ThemeHelper
-import externius.rdmg.helpers.applyPrimaryStyle
+import externius.rdmg.ui.dialogs.LoadDungeonsContent
+import externius.rdmg.ui.dialogs.initViewTreeOwners
+import externius.rdmg.ui.theme.DungeonMapTheme
 import externius.rdmg.viewmodels.MainViewModel
 import kotlinx.coroutines.launch
 
@@ -45,13 +45,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
     private var loadDialog: Dialog? = null
-    private var dungeonAdapter: DungeonSummaryAdapter? = null
     private var currentThemeMode: Int = ThemeHelper.MODE_SYSTEM
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.updatePadding(
+                left = insets.left,
+                top = insets.top,
+                right = insets.right,
+                bottom = insets.bottom
+            )
+            windowInsets
+        }
         setToolbar()
         setDefaultValues()
         addListeners()
@@ -155,48 +165,35 @@ class MainActivity : AppCompatActivity() {
 
     private fun showLoadDialog() {
         val dlg = Dialog(this, R.style.Dialog)
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
         loadDialog = dlg
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val popupBinding = LoadDungeonsPopupBinding.inflate(layoutInflater)
-        dlg.setContentView(popupBinding.root)
-        popupBinding.popupCloseButton.applyPrimaryStyle()
-        popupBinding.deleteAllDungeonButton.applyPrimaryStyle()
-        setupLoadDialogList(dlg, popupBinding)
-        popupBinding.popupCloseButton.setOnClickListener { dlg.dismiss() }
-        popupBinding.deleteAllDungeonButton.setOnClickListener { deleteAllData() }
-        dlg.show()
-    }
 
-    private fun setupLoadDialogList(dialog: Dialog, popupBinding: LoadDungeonsPopupBinding) {
-        popupBinding.loadDungeonList.layoutManager = LinearLayoutManager(this)
-        val adapter = DungeonSummaryAdapter(
-            onItemClick = { summary -> getSelectedDungeon(summary.id) },
-            onItemLongClick = { summary -> deleteSingleDungeon(summary.id) }
-        )
-        dungeonAdapter = adapter
-        popupBinding.loadDungeonList.adapter = adapter
-
-        val collectorJob = lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.dungeonSummaries.collect { summaries ->
-                    adapter.submitList(summaries)
-                    val hasItems = summaries.isNotEmpty()
-                    popupBinding.deleteAllDungeonButton.isVisible = hasItems
-                    popupBinding.loadDungeonList.isVisible = hasItems
-                    popupBinding.emptyTextView.isVisible = !hasItems
+        val composeView = ComposeView(this).apply {
+            initViewTreeOwners()
+            setContent {
+                val summaries by viewModel.dungeonSummaries.collectAsState(initial = emptyList())
+                DungeonMapTheme {
+                    LoadDungeonsContent(
+                        summaries = summaries,
+                        onDismiss = { dlg.dismiss() },
+                        onDeleteAll = { deleteAllData(summaries) },
+                        onItemClick = { summary -> getSelectedDungeon(summary.id) },
+                        onItemLongClick = { summary -> deleteSingleDungeon(summary.id) }
+                    )
                 }
             }
         }
-        dialog.setOnDismissListener {
-            collectorJob.cancel()
-            dungeonAdapter = null
+
+        dlg.setContentView(composeView)
+        dlg.setOnDismissListener {
             loadDialog = null
         }
+        dlg.show()
     }
 
-    private fun deleteAllData() {
-        val adapter = dungeonAdapter
-        if (adapter != null && adapter.itemCount > 0) {
+    private fun deleteAllData(summaries: List<DungeonSummary>) {
+        if (summaries.isNotEmpty()) {
             AlertDialog.Builder(this)
                 .setMessage(getString(R.string.delete_confirmation_text))
                 .setPositiveButton(getString(android.R.string.ok)) { _, _ ->
@@ -465,53 +462,5 @@ class MainActivity : AppCompatActivity() {
                 dialog.dismiss()
             }
             .show()
-    }
-
-    private class DungeonSummaryAdapter(
-        private val onItemClick: (DungeonSummary) -> Unit,
-        private val onItemLongClick: (DungeonSummary) -> Unit
-    ) : ListAdapter<DungeonSummary, DungeonSummaryAdapter.ViewHolder>(DungeonDiffCallback) {
-
-        class ViewHolder(val binding: ListItemDungeonBinding) :
-            RecyclerView.ViewHolder(binding.root)
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-            val binding = ListItemDungeonBinding.inflate(
-                LayoutInflater.from(parent.context),
-                parent,
-                false
-            )
-            return ViewHolder(binding)
-        }
-
-        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val item = getItem(position)
-            holder.binding.text1.text = item?.dungeonName ?: ""
-            holder.itemView.setOnClickListener {
-                val pos = holder.bindingAdapterPosition
-                if (pos != RecyclerView.NO_POSITION) {
-                    val currentItem = getItem(pos)
-                    if (currentItem != null) onItemClick(currentItem)
-                }
-            }
-            holder.itemView.setOnLongClickListener {
-                val pos = holder.bindingAdapterPosition
-                if (pos != RecyclerView.NO_POSITION) {
-                    val currentItem = getItem(pos)
-                    if (currentItem != null) onItemLongClick(currentItem)
-                }
-                true
-            }
-        }
-    }
-
-    private object DungeonDiffCallback : DiffUtil.ItemCallback<DungeonSummary>() {
-        override fun areItemsTheSame(oldItem: DungeonSummary, newItem: DungeonSummary): Boolean {
-            return oldItem.id == newItem.id
-        }
-
-        override fun areContentsTheSame(oldItem: DungeonSummary, newItem: DungeonSummary): Boolean {
-            return oldItem == newItem
-        }
     }
 }

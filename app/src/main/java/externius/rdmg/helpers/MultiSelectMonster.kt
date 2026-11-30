@@ -5,10 +5,12 @@ import android.content.Context
 import android.database.DataSetObserver
 import android.util.AttributeSet
 import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.ListView
 import androidx.appcompat.widget.AppCompatTextView
+import androidx.compose.ui.platform.ComposeView
 import externius.rdmg.R
+import externius.rdmg.ui.dialogs.MonsterTypeContent
+import externius.rdmg.ui.dialogs.initViewTreeOwners
+import externius.rdmg.ui.theme.DungeonMapTheme
 
 class MultiSelectMonster @JvmOverloads constructor(
     context: Context,
@@ -35,35 +37,31 @@ class MultiSelectMonster @JvmOverloads constructor(
     }
 
     private val onClickListener = OnClickListener {
-        val adapter = mAdapter ?: return@OnClickListener
-        dialog = Dialog(context, R.style.Dialog).apply {
-            setContentView(R.layout.monster_type_popup)
-            setTitle(context.getString(R.string.select_monster_type))
-            val closePopupBtn: Button = findViewById(R.id.monster_cancel)
-            val okBtn: Button = findViewById(R.id.monster_ok)
-            val invBtn: Button = findViewById(R.id.monster_inverse)
-            closePopupBtn.applyPrimaryStyle()
-            okBtn.applyPrimaryStyle()
-            invBtn.applyPrimaryStyle()
-            val list: ListView = findViewById(R.id.monster_type_list)
-            list.adapter = adapter
-            saveSelection()
-            setChecked(list)
-            list.setOnItemClickListener { _, _, position, _ ->
-                mSelected[position] = !mSelected[position]
+        if (mAdapter == null) return@OnClickListener
+        saveSelection()
+        val composeView = ComposeView(getContext()).apply {
+            initViewTreeOwners()
+            setContent {
+                DungeonMapTheme {
+                    MonsterTypeContent(
+                        monsterTypeList = monsterTypeList,
+                        initialSelection = mSelected,
+                        onDismiss = {
+                            restoreSelection()
+                            dialog?.dismiss()
+                        },
+                        onConfirm = { newSelection ->
+                            System.arraycopy(newSelection, 0, mSelected, 0, newSelection.size)
+                            refreshSpinnerText()
+                            dialog?.dismiss()
+                        }
+                    )
+                }
             }
-            closePopupBtn.setOnClickListener {
-                restoreSelection()
-                dismiss()
-            }
-            okBtn.setOnClickListener {
-                refreshSpinnerText()
-                dismiss()
-            }
-            invBtn.setOnClickListener {
-                selectInverse()
-                setChecked(list)
-            }
+        }
+        dialog = Dialog(getContext(), R.style.Dialog).apply {
+            window?.setBackgroundDrawableResource(android.R.color.transparent)
+            setContentView(composeView)
             show()
         }
     }
@@ -73,29 +71,17 @@ class MultiSelectMonster @JvmOverloads constructor(
     }
 
     private fun init(context: Context) {
-        val adapter = ArrayAdapter<String>(context, R.layout.list_item_monster)
+        val adapter = ArrayAdapter<String>(context, android.R.layout.simple_spinner_item)
         adapter.addAll(monsterTypeList)
         setAdapter(adapter)
     }
 
-    private fun setChecked(list: ListView) {
-        for (i in mSelected.indices) {
-            list.setItemChecked(i, mSelected[i])
-        }
-    }
-
     private fun restoreSelection() {
-        System.arraycopy(mOldSelection, 0, mSelected, 0, mSelected.size)
+        mSelected = mOldSelection.copyOf()
     }
 
     private fun saveSelection() {
-        System.arraycopy(mSelected, 0, mOldSelection, 0, mOldSelection.size)
-    }
-
-    private fun selectInverse() {
-        for (i in mSelected.indices) {
-            mSelected[i] = !mSelected[i]
-        }
+        mOldSelection = mSelected.copyOf()
     }
 
     private fun setAdapter(adapter: ArrayAdapter<String>) {
@@ -180,7 +166,7 @@ class MultiSelectMonster @JvmOverloads constructor(
 
     private fun addText(text: String) {
         var displayText = text
-        val displayMetrics = context.resources.displayMetrics
+        val displayMetrics = this.resources.displayMetrics
         val density = displayMetrics.density
         val w = displayMetrics.widthPixels / (density * 12)
         if (displayText.length > w && w != 0f) {
