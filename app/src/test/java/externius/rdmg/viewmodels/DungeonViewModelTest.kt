@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -23,6 +24,9 @@ import java.time.LocalDate
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class DungeonViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var application: Application
     private lateinit var dungeonDao: DungeonDao
