@@ -5,11 +5,13 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import externius.rdmg.activities.MainActivity
-import org.hamcrest.Matchers.allOf
 import org.hamcrest.core.IsAnything.anything
 import org.junit.Rule
 import org.junit.Test
@@ -141,8 +143,10 @@ class DungeonWithoutCorridorsTest {
     fun testMonsterType() {
         setCorridors()
         onView(withId(R.id.monster_type)).perform(scrollTo(), click())
-        onData(anything()).atPosition(1).perform(click())
-        onView(allOf(withId(R.id.monster_ok), withText("OK"))).perform(click())
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.wait(Until.findObject(By.text("Beast")), 3000)?.click()
+        device.wait(Until.findObject(By.text("OK")), 3000)?.click()
+        device.waitForIdle()
         MainActivityTest.generateDungeon()
         MainActivityTest.checkDungeonUI(this.javaClass.name, "testMonsterType")
     }

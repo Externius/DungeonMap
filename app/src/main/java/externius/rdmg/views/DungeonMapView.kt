@@ -7,7 +7,30 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.util.AttributeSet
-import android.view.View
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.AbstractComposeView
+import androidx.core.graphics.withRotation
 import externius.rdmg.R
 import externius.rdmg.core.Dungeon
 import externius.rdmg.core.DungeonNoCorridor
@@ -18,13 +41,12 @@ import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.Textures
 import externius.rdmg.models.TrapDescription
 import kotlin.math.roundToLong
-import androidx.core.graphics.withRotation
 
 class DungeonMapView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : AbstractComposeView(context, attrs, defStyleAttr) {
 
     private var marble: Bitmap? = null
     private var corridor: Bitmap? = null
@@ -68,6 +90,25 @@ class DungeonMapView @JvmOverloads constructor(
     var monsterType: String? = null
     var theme: String? = null
 
+    var scale: Float = 1f
+    var offset: Offset = Offset.Zero
+    var onRenderTrigger: (() -> Unit)? = null
+    var onTileTap: ((x: Float, y: Float, isLongPress: Boolean) -> Unit)? = null
+
+    @Composable
+    override fun Content() {
+        DungeonMapViewCanvas(dungeonMapView = this)
+    }
+
+    fun convertTouchToCanvas(touchX: Float, touchY: Float): Offset {
+        val cx = width / 2f
+        val cy = height / 2f
+        val currentScale = if (scale != 0f) scale else 1f
+        val canvasX = (touchX - offset.x - cx) / currentScale + cx
+        val canvasY = (touchY - offset.y - cy) / currentScale + cy
+        return Offset(canvasX, canvasY)
+    }
+
     fun loadDungeon(
         dungeonTiles: Array<Array<DungeonTile>>,
         roomDescription: List<RoomDescription>,
@@ -75,6 +116,8 @@ class DungeonMapView @JvmOverloads constructor(
         hasCorridor: Boolean,
         roamingMonsterDescription: List<RoamingMonsterDescription>
     ) {
+        scale = 1f
+        offset = Offset.Zero
         this.dungeonTiles = dungeonTiles
         this.roomDescription = roomDescription
         this.trapDescription = trapDescription
@@ -84,6 +127,7 @@ class DungeonMapView @JvmOverloads constructor(
         setBitmaps(hasCorridor)
         setPaint()
         invalidate()
+        onRenderTrigger?.invoke()
     }
 
     private fun resize(dungeonTiles: Array<Array<DungeonTile>>) {
@@ -107,6 +151,8 @@ class DungeonMapView @JvmOverloads constructor(
     }
 
     fun generateDungeon() {
+        scale = 1f
+        offset = Offset.Zero
         val params = DungeonHelper.createParams(
             partyLevel = partyLevel,
             partySize = partySize,
@@ -139,6 +185,7 @@ class DungeonMapView @JvmOverloads constructor(
             roomDescription = dungeonNoCorridor.roomDescription
             dungeonTiles = dungeonNoCorridor.dungeonTiles
         }
+        onRenderTrigger?.invoke()
     }
 
     private fun setPaint() {
@@ -205,7 +252,7 @@ class DungeonMapView @JvmOverloads constructor(
         }
     }
 
-    override fun onDraw(canvas: Canvas) {
+    fun drawTiles(canvas: Canvas) {
         val tiles = dungeonTiles ?: return
         for (i in 1 until tiles.size - 1) {
             for (j in 1 until tiles[i].size - 1) {
@@ -319,11 +366,6 @@ class DungeonMapView @JvmOverloads constructor(
         return 0
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, w)
-    }
-
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && h > 0) {
@@ -332,11 +374,80 @@ class DungeonMapView @JvmOverloads constructor(
             dungeonTiles?.let { tiles ->
                 resize(tiles)
             }
+            onRenderTrigger?.invoke()
         }
     }
 
     override fun performClick(): Boolean {
         super.performClick()
         return true
+    }
+}
+
+@Composable
+fun DungeonMapViewCanvas(
+    dungeonMapView: DungeonMapView,
+    modifier: Modifier = Modifier
+) {
+    var scale by remember(dungeonMapView) { mutableFloatStateOf(dungeonMapView.scale) }
+    var offset by remember(dungeonMapView) { mutableStateOf(dungeonMapView.offset) }
+    val transformState = rememberTransformableState { _, zoomChange, panChange, _ ->
+        scale = (scale * zoomChange).coerceIn(0.5f, 5f)
+        val w = dungeonMapView.dungeonWidth.toFloat().takeIf { it > 0f } ?: 1000f
+        val h = dungeonMapView.dungeonHeight.toFloat().takeIf { it > 0f } ?: 1000f
+        val maxOffsetX = (w * scale) / 2f
+        val maxOffsetY = (h * scale) / 2f
+        val newOffsetX = (offset.x + panChange.x).coerceIn(-maxOffsetX, maxOffsetX)
+        val newOffsetY = (offset.y + panChange.y).coerceIn(-maxOffsetY, maxOffsetY)
+        offset = Offset(newOffsetX, newOffsetY)
+        dungeonMapView.scale = scale
+        dungeonMapView.offset = offset
+    }
+    var renderState by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(dungeonMapView) {
+        dungeonMapView.onRenderTrigger = {
+            scale = dungeonMapView.scale
+            offset = dungeonMapView.offset
+            renderState++
+        }
+        onDispose {
+            dungeonMapView.onRenderTrigger = null
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clipToBounds()
+            .transformable(state = transformState)
+            .pointerInput(dungeonMapView) {
+                detectTapGestures(
+                    onTap = { tapOffset ->
+                        dungeonMapView.performClick()
+                        dungeonMapView.onTileTap?.invoke(tapOffset.x, tapOffset.y, false)
+                    },
+                    onLongPress = { tapOffset ->
+                        dungeonMapView.performClick()
+                        dungeonMapView.onTileTap?.invoke(tapOffset.x, tapOffset.y, true)
+                    }
+                )
+            }
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offset.x,
+                    translationY = offset.y
+                )
+        ) {
+            if (renderState >= 0) {
+                dungeonMapView.drawTiles(drawContext.canvas.nativeCanvas)
+            }
+        }
     }
 }

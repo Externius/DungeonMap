@@ -2,7 +2,6 @@ package externius.rdmg.activities
 
 import android.app.Dialog
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.database.sqlite.SQLiteConstraintException
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,30 +13,30 @@ import android.os.Environment
 import android.os.SystemClock
 import android.text.Html
 import android.util.Log
-import android.view.GestureDetector
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MenuItem
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowInsets
 import android.widget.Button
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isNotEmpty
-import androidx.core.widget.doAfterTextChanged
+import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -45,18 +44,13 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import javax.inject.Inject
-import kotlinx.serialization.json.Json
 import dagger.hilt.android.AndroidEntryPoint
 import externius.rdmg.R
+import externius.rdmg.database.DungeonConstants
+import externius.rdmg.database.DungeonEntity
 import externius.rdmg.databinding.ActivityDungeonBinding
 import externius.rdmg.databinding.ItemDescriptionCardBinding
 import externius.rdmg.databinding.ItemRoomCardBinding
-import externius.rdmg.databinding.RoomDetailsPopupBinding
-import externius.rdmg.databinding.RoomEditPopupBinding
-import externius.rdmg.databinding.TrapEditPopupBinding
-import externius.rdmg.database.DungeonConstants
-import externius.rdmg.database.DungeonEntity
 import externius.rdmg.helpers.Export
 import externius.rdmg.helpers.applyPrimaryStyle
 import externius.rdmg.models.DescriptionItem
@@ -66,11 +60,17 @@ import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.Textures
 import externius.rdmg.models.TrapDescription
+import externius.rdmg.ui.dialogs.RoomDetailsContent
+import externius.rdmg.ui.dialogs.RoomEditContent
+import externius.rdmg.ui.dialogs.TrapEditContent
+import externius.rdmg.ui.dialogs.initViewTreeOwners
+import externius.rdmg.ui.theme.DungeonMapTheme
 import externius.rdmg.viewmodels.DungeonViewModel
 import externius.rdmg.views.DungeonMapView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import java.io.FileOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -78,6 +78,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.Random
 import java.util.Scanner
+import javax.inject.Inject
 import kotlin.math.min
 
 const val SMALL = "Small"
@@ -106,13 +107,10 @@ class DungeonActivity : AppCompatActivity() {
     private var monsterType: String? = null
     private var dungeonView: DungeonMapView? = null
 
-    private val exportActivityResultLauncher: ActivityResultLauncher<Intent> =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK) {
-                val data = result.data
-                if (data != null) {
-                    saveDungeonMap(data)
-                }
+    private val exportActivityResultLauncher: ActivityResultLauncher<String> =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri: Uri? ->
+            if (uri != null) {
+                saveDungeonMap(uri)
             }
         }
 
@@ -162,16 +160,25 @@ class DungeonActivity : AppCompatActivity() {
     private var mLastClickTime: Long = 0
     private var area = 0
     private var dialog: Dialog? = null
-    private var mGestureDetector: GestureDetector? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityDungeonBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.updatePadding(
+                left = insets.left,
+                top = insets.top,
+                right = insets.right,
+                bottom = insets.bottom
+            )
+            windowInsets
+        }
         setSupportActionBar(binding.toolbar)
         addLoadingScreen()
         addScreenText()
-        mGestureDetector = GestureDetector(this, DungeonActivityGestureListener())
         lifecycleScope.launch {
             extras = intent.extras
             setParameters()
@@ -514,10 +521,8 @@ class DungeonActivity : AppCompatActivity() {
     private fun addTouchListener() {
         val view: DungeonMapView? =
             dungeonView ?: binding.contentDungeon.dungeonLayout.findViewById(R.id.dungeonMap_view)
-        view?.setOnTouchListener { v, event ->
-            mGestureDetector?.onTouchEvent(event)
-            v.performClick()
-            true
+        view?.onTileTap = { touchX, touchY, isLongPress ->
+            checkTileTap(touchX, touchY, isLongPress)
         }
     }
 
@@ -531,20 +536,28 @@ class DungeonActivity : AppCompatActivity() {
         )
     }
 
-    private fun checkMotion(motionEvent: MotionEvent) {
+    private fun checkTileTap(touchX: Float, touchY: Float, isLongPress: Boolean) {
+        if (isFastDoubleClick()) return
         val dungeon = loadedDungeon ?: return
-        val x = motionEvent.x
-        val y = motionEvent.y
+        val dv = dungeonView ?: return
+        val canvasOffset = dv.convertTouchToCanvas(touchX, touchY)
         val imgSize = area / dungeonSize
-        val xIndex = (y.toInt() / imgSize) + 1
-        val yIndex = (x.toInt() / imgSize) + 1
-        if (xIndex >= dungeon.size || yIndex >= dungeon[0].size) {
+        if (imgSize <= 0) return
+        val xIndex = (canvasOffset.y.toInt() / imgSize) + 1
+        val yIndex = (canvasOffset.x.toInt() / imgSize) + 1
+        if (xIndex !in dungeon.indices || yIndex !in dungeon[0].indices) {
             return
         }
         val texture = dungeon[xIndex][yIndex].texture
         val index = dungeon[xIndex][yIndex].index
         val desc = dungeon[xIndex][yIndex].description ?: ""
-        if (motionEvent.action == MotionEvent.ACTION_UP) {
+
+        if (isLongPress) {
+            when (texture) {
+                Textures.ROOM, Textures.TRAP, Textures.ROAMING_MONSTER -> editPopUp(index, texture)
+                else -> {}
+            }
+        } else {
             when (texture) {
                 Textures.ROOM -> showRoomPopUp(index)
                 Textures.TRAP -> showTrapPopUp(index)
@@ -556,19 +569,15 @@ class DungeonActivity : AppCompatActivity() {
                 Textures.ROAMING_MONSTER -> showRoamingMonsterPopUp(index)
                 else -> {}
             }
-        } else if (motionEvent.action == MotionEvent.ACTION_DOWN) {
-            when (texture) {
-                Textures.ROOM, Textures.TRAP, Textures.ROAMING_MONSTER -> editPopUp(index, texture)
-                else -> {}
-            }
         }
     }
 
     private fun editPopUp(index: Int, texture: Textures, restoredState: EditPopupState? = null) {
-        val dlg = Dialog(this, R.style.Dialog)
+        val dlg = Dialog(this, R.style.Dialog).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawableResource(android.R.color.transparent)
+        }
         dialog = dlg
-        val descriptionView: EditText
-        val saveButton: Button
         when (texture) {
             Textures.ROOM -> {
                 val roomsList = loadedRoomDescription ?: run {
@@ -580,55 +589,54 @@ class DungeonActivity : AppCompatActivity() {
                     return
                 }
                 val room = roomsList[index]
-                val popupBinding = RoomEditPopupBinding.inflate(layoutInflater)
-                dlg.setContentView(popupBinding.root)
-                dlg.setTitle(room.name)
-                val monsters = popupBinding.editMonster
                 val initialMonster =
                     restoredState?.monsterText ?: (room.monster ?: "").removePrefix("Monsters: ")
-                monsters.setText(initialMonster)
-                setPrimaryTextColor(monsters)
-
-                val treasures = popupBinding.editTreasure
                 val initialTreasure =
                     restoredState?.treasureText ?: (room.treasure ?: "").removePrefix("Treasures: ")
-                treasures.setText(initialTreasure)
-                setPrimaryTextColor(treasures)
 
                 viewModel.editPopupState = EditPopupState(
                     index = index,
                     texture = texture,
-                    monsterText = monsters.text.toString(),
-                    treasureText = treasures.text.toString()
+                    monsterText = initialMonster,
+                    treasureText = initialTreasure
                 )
 
-                val updateState = {
-                    viewModel.editPopupState = viewModel.editPopupState?.copy(
-                        monsterText = monsters.text.toString(),
-                        treasureText = treasures.text.toString()
-                    )
+                val composeView = ComposeView(this).apply {
+                    initViewTreeOwners()
+                    setContent {
+                        DungeonMapTheme {
+                            RoomEditContent(
+                                roomName = room.name ?: "",
+                                initialMonsters = initialMonster,
+                                initialTreasures = initialTreasure,
+                                onSave = { monsters, treasures ->
+                                    val newRoom = RoomDescription(
+                                        room.name,
+                                        "Treasures: $treasures",
+                                        "Monsters: $monsters",
+                                        room.doors
+                                    )
+                                    viewModel.updateRoomDescriptionAt(index, newRoom)
+                                    viewModel.editPopupState = null
+                                    dlg.dismiss()
+                                },
+                                onCancel = {
+                                    viewModel.editPopupState = null
+                                    dlg.dismiss()
+                                },
+                                onMonsterChange = { monsters ->
+                                    viewModel.editPopupState =
+                                        viewModel.editPopupState?.copy(monsterText = monsters)
+                                },
+                                onTreasureChange = { treasures ->
+                                    viewModel.editPopupState =
+                                        viewModel.editPopupState?.copy(treasureText = treasures)
+                                }
+                            )
+                        }
+                    }
                 }
-                monsters.doAfterTextChanged { updateState() }
-                treasures.doAfterTextChanged { updateState() }
-
-                saveButton = popupBinding.editDialogSaveButton
-                saveButton.setOnClickListener {
-                    val newRoom = RoomDescription(
-                        room.name,
-                        "Treasures: " + treasures.text.toString(),
-                        "Monsters: " + monsters.text.toString(),
-                        room.doors
-                    )
-                    viewModel.updateRoomDescriptionAt(index, newRoom)
-                    viewModel.editPopupState = null
-                    dlg.dismiss()
-                }
-
-                popupBinding.editDialogCancelButton.applyPrimaryStyle()
-                popupBinding.editDialogCancelButton.setOnClickListener {
-                    viewModel.editPopupState = null
-                    dlg.dismiss()
-                }
+                dlg.setContentView(composeView)
             }
 
             Textures.TRAP -> {
@@ -641,39 +649,40 @@ class DungeonActivity : AppCompatActivity() {
                     return
                 }
                 val trap = trapsList[index]
-                val popupBinding = TrapEditPopupBinding.inflate(layoutInflater)
-                dlg.setContentView(popupBinding.root)
-                dlg.setTitle(trap.name)
-                descriptionView = popupBinding.editTrap
-                val initialDesc = restoredState?.descriptionText ?: trap.description
-                descriptionView.setText(initialDesc)
-                setPrimaryTextColor(descriptionView)
+                val initialDesc = restoredState?.descriptionText ?: (trap.description ?: "")
 
                 viewModel.editPopupState = EditPopupState(
                     index = index,
                     texture = texture,
-                    descriptionText = descriptionView.text.toString()
+                    descriptionText = initialDesc
                 )
 
-                descriptionView.doAfterTextChanged {
-                    viewModel.editPopupState = viewModel.editPopupState?.copy(
-                        descriptionText = descriptionView.text.toString()
-                    )
+                val composeView = ComposeView(this).apply {
+                    initViewTreeOwners()
+                    setContent {
+                        DungeonMapTheme {
+                            TrapEditContent(
+                                title = trap.name ?: "",
+                                initialDescription = initialDesc,
+                                onSave = { newDesc ->
+                                    val newTrap = TrapDescription(trap.name, newDesc)
+                                    viewModel.updateTrapDescriptionAt(index, newTrap)
+                                    viewModel.editPopupState = null
+                                    dlg.dismiss()
+                                },
+                                onCancel = {
+                                    viewModel.editPopupState = null
+                                    dlg.dismiss()
+                                },
+                                onDescriptionChange = { newDesc ->
+                                    viewModel.editPopupState =
+                                        viewModel.editPopupState?.copy(descriptionText = newDesc)
+                                }
+                            )
+                        }
+                    }
                 }
-
-                saveButton = popupBinding.editDialogSaveButton
-                saveButton.setOnClickListener {
-                    val newTrap = TrapDescription(trap.name, descriptionView.text.toString())
-                    viewModel.updateTrapDescriptionAt(index, newTrap)
-                    viewModel.editPopupState = null
-                    dlg.dismiss()
-                }
-
-                popupBinding.editDialogCancelButton.applyPrimaryStyle()
-                popupBinding.editDialogCancelButton.setOnClickListener {
-                    viewModel.editPopupState = null
-                    dlg.dismiss()
-                }
+                dlg.setContentView(composeView)
             }
 
             Textures.ROAMING_MONSTER -> {
@@ -686,40 +695,41 @@ class DungeonActivity : AppCompatActivity() {
                     return
                 }
                 val monster = monstersList[index]
-                val popupBinding = TrapEditPopupBinding.inflate(layoutInflater)
-                dlg.setContentView(popupBinding.root)
-                dlg.setTitle(monster.name)
-                descriptionView = popupBinding.editTrap
-                val initialDesc = restoredState?.descriptionText ?: monster.description
-                descriptionView.setText(initialDesc)
-                setPrimaryTextColor(descriptionView)
+                val initialDesc = restoredState?.descriptionText ?: (monster.description ?: "")
 
                 viewModel.editPopupState = EditPopupState(
                     index = index,
                     texture = texture,
-                    descriptionText = descriptionView.text.toString()
+                    descriptionText = initialDesc
                 )
 
-                descriptionView.doAfterTextChanged {
-                    viewModel.editPopupState = viewModel.editPopupState?.copy(
-                        descriptionText = descriptionView.text.toString()
-                    )
+                val composeView = ComposeView(this).apply {
+                    initViewTreeOwners()
+                    setContent {
+                        DungeonMapTheme {
+                            TrapEditContent(
+                                title = monster.name ?: "",
+                                initialDescription = initialDesc,
+                                onSave = { newDesc ->
+                                    val newMonster =
+                                        RoamingMonsterDescription(monster.name, newDesc)
+                                    viewModel.updateRoamingMonsterDescriptionAt(index, newMonster)
+                                    viewModel.editPopupState = null
+                                    dlg.dismiss()
+                                },
+                                onCancel = {
+                                    viewModel.editPopupState = null
+                                    dlg.dismiss()
+                                },
+                                onDescriptionChange = { newDesc ->
+                                    viewModel.editPopupState =
+                                        viewModel.editPopupState?.copy(descriptionText = newDesc)
+                                }
+                            )
+                        }
+                    }
                 }
-
-                saveButton = popupBinding.editDialogSaveButton
-                saveButton.setOnClickListener {
-                    val newMonster =
-                        RoamingMonsterDescription(monster.name, descriptionView.text.toString())
-                    viewModel.updateRoamingMonsterDescriptionAt(index, newMonster)
-                    viewModel.editPopupState = null
-                    dlg.dismiss()
-                }
-
-                popupBinding.editDialogCancelButton.applyPrimaryStyle()
-                popupBinding.editDialogCancelButton.setOnClickListener {
-                    viewModel.editPopupState = null
-                    dlg.dismiss()
-                }
+                dlg.setContentView(composeView)
             }
 
             else -> {
@@ -727,7 +737,6 @@ class DungeonActivity : AppCompatActivity() {
                 return
             }
         }
-        saveButton.applyPrimaryStyle()
         dlg.setOnCancelListener {
             if (!isChangingConfigurations) {
                 viewModel.editPopupState = null
@@ -736,67 +745,120 @@ class DungeonActivity : AppCompatActivity() {
         dlg.show()
     }
 
+    private fun formatTitle(rawTitle: String?): String {
+        if (rawTitle.isNullOrBlank()) return ""
+        val cleaned = rawTitle.replace("\n", " ").replace("#", " ").trim()
+        val upper = cleaned.uppercase()
+        return when {
+            upper.startsWith("ROAMING MONSTER") || upper.startsWith("ROAMING_MONSTER") -> {
+                val num = cleaned.substring("ROAMING MONSTER".length).trim()
+                if (num.endsWith("S", ignoreCase = true)) {
+                    "Roaming Monster #" + num.dropLast(1).trim()
+                } else if (num.startsWith("S", ignoreCase = true)) {
+                    "Roaming Monster #" + num.substring(1).trim()
+                } else {
+                    "Roaming Monster $num"
+                }
+            }
+
+            upper.startsWith("TRAP") -> {
+                "Trap #" + cleaned.substring(4).trim()
+            }
+
+            upper.startsWith("ROOM") -> {
+                "Room #" + cleaned.substring(4).trim()
+            }
+
+            else -> cleaned
+        }
+    }
+
     private fun showEntryPopUp() {
-        createDialog(getString(R.string.dungeon_entry), null)
+        createDialog(
+            title = getString(R.string.dungeon_entry),
+            detailsText = "Starting entry point of the dungeon.",
+            sectionLabel = "Location"
+        )
     }
 
     private fun showDoorPopUp(description: String) {
         val start = description.indexOf(':')
         val end = description.indexOf('(')
         if (start < 0 || end < 0) return
-        val details = TextView(this)
-        details.text = description.substring(end)
-        setPrimaryTextColor(details)
-        createDialog(description.substring(start + 1, end), details)
+        val doorTitle = description.substring(start + 1, end).trim()
+        val details = description.substring(end).trim()
+        createDialog(
+            title = doorTitle,
+            detailsText = details,
+            sectionLabel = "Door Details"
+        )
     }
 
     private fun showTrapPopUp(index: Int) {
         val trapsList = loadedTrapDescription ?: return
         if (index < 0 || index >= trapsList.size) return
         val trap = trapsList[index]
-        val details = TextView(this)
-        details.text = trap.description
-        setPrimaryTextColor(details)
-        createDialog(trap.name ?: "", details)
+        createDialog(
+            title = formatTitle(trap.name),
+            detailsText = trap.description,
+            sectionLabel = "Trap Details"
+        )
     }
 
     private fun showRoamingMonsterPopUp(index: Int) {
         val monstersList = loadedRoamingMonsterDescription ?: return
         if (index < 0 || index >= monstersList.size) return
         val monster = monstersList[index]
-        val details = TextView(this)
-        details.text = monster.description
-        setPrimaryTextColor(details)
-        createDialog(monster.name ?: "", details)
+        createDialog(
+            title = formatTitle(monster.name),
+            detailsText = monster.description,
+            sectionLabel = "Monster Details"
+        )
     }
 
     private fun showRoomPopUp(index: Int) {
         val roomsList = loadedRoomDescription ?: return
         if (index < 0 || index >= roomsList.size) return
         val room = roomsList[index]
-        val details = TextView(this)
-        val text = "${room.monster}\n${room.treasure}"
-        details.text = text
-        setPrimaryTextColor(details)
-        createDialog(room.name ?: "", details)
+        createDialog(
+            title = formatTitle(room.name),
+            detailsText = null,
+            monstersText = room.monster,
+            treasuresText = room.treasure,
+            doorsText = room.doors
+        )
     }
 
-    private fun createDialog(title: String, view: View?) {
-        val params = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        val dlg = Dialog(this, R.style.Dialog)
-        dialog = dlg
-        val popupBinding = RoomDetailsPopupBinding.inflate(layoutInflater)
-        dlg.setContentView(popupBinding.root)
-        dlg.setTitle(title)
-        if (view != null) {
-            dlg.addContentView(view, params)
+    private fun createDialog(
+        title: String,
+        detailsText: String?,
+        monstersText: String? = null,
+        treasuresText: String? = null,
+        doorsText: String? = null,
+        sectionLabel: String? = null
+    ) {
+        val dlg = Dialog(this, R.style.Dialog).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawableResource(android.R.color.transparent)
         }
-        dlg.window?.setBackgroundDrawable(
-            ResourcesCompat.getColor(resources, R.color.dialogOverlayColor, null).toDrawable()
-        )
+        dialog = dlg
+        val composeView = ComposeView(this).apply {
+            initViewTreeOwners()
+            setContent {
+                DungeonMapTheme {
+                    RoomDetailsContent(
+                        title = title,
+                        detailsText = detailsText,
+                        monstersText = monstersText,
+                        treasuresText = treasuresText,
+                        doorsText = doorsText,
+                        sectionLabel = sectionLabel,
+                        onDismiss = { dlg.dismiss() }
+                    )
+                }
+            }
+        }
+        dlg.setContentView(composeView)
         dlg.show()
     }
 
@@ -953,7 +1015,7 @@ class DungeonActivity : AppCompatActivity() {
         }
         button.layoutParams = linearParams
         button.setOnClickListener {
-            if (checkMassClick()) return@setOnClickListener
+            if (isFastDoubleClick()) return@setOnClickListener
             export()
         }
         button.applyPrimaryStyle()
@@ -972,7 +1034,7 @@ class DungeonActivity : AppCompatActivity() {
         }
         button.layoutParams = linearParams
         button.setOnClickListener {
-            if (checkMassClick()) return@setOnClickListener
+            if (isFastDoubleClick()) return@setOnClickListener
             generateDungeon()
         }
         button.id = R.id.dungeon_activity_generate_button
@@ -991,7 +1053,7 @@ class DungeonActivity : AppCompatActivity() {
         }
         button.layoutParams = linearParams
         button.setOnClickListener {
-            if (checkMassClick()) return@setOnClickListener
+            if (isFastDoubleClick()) return@setOnClickListener
             saveData()
         }
         button.id = R.id.dungeon_activity_save_button
@@ -999,8 +1061,8 @@ class DungeonActivity : AppCompatActivity() {
         layoutView.addView(button)
     }
 
-    private fun checkMassClick(): Boolean {
-        if (SystemClock.elapsedRealtime() - mLastClickTime < 800) {
+    private fun isFastDoubleClick(): Boolean {
+        if (SystemClock.elapsedRealtime() - mLastClickTime < 400) {
             return true
         }
         mLastClickTime = SystemClock.elapsedRealtime()
@@ -1019,13 +1081,8 @@ class DungeonActivity : AppCompatActivity() {
     }
 
     private fun popUpForExport() {
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/html"
-            putExtra(Intent.EXTRA_TITLE, "dungeon.html")
-        }
         try {
-            exportActivityResultLauncher.launch(intent)
+            exportActivityResultLauncher.launch("dungeon.html")
         } catch (e: ActivityNotFoundException) {
             Log.e("DungeonActivity", "No activity found to handle document export", e)
             Toast.makeText(this, getString(R.string.export_error_no_app), Toast.LENGTH_SHORT).show()
@@ -1035,8 +1092,7 @@ class DungeonActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveDungeonMap(data: Intent?) {
-        val uri = data?.data ?: return
+    private fun saveDungeonMap(uri: Uri) {
         val dv = dungeonView ?: return
         val dungeonBitmap = getBitmapFromView(dv)
         val roomDesc = dv.roomDescription
@@ -1169,7 +1225,19 @@ class DungeonActivity : AppCompatActivity() {
         }
         if (items.isEmpty()) return
 
-        val descriptionAdapter = DungeonDescriptionAdapter()
+        val descriptionAdapter = DungeonDescriptionAdapter(
+            onItemClick = { index, texture ->
+                when (texture) {
+                    Textures.ROOM -> showRoomPopUp(index)
+                    Textures.TRAP -> showTrapPopUp(index)
+                    Textures.ROAMING_MONSTER -> showRoamingMonsterPopUp(index)
+                    else -> {}
+                }
+            },
+            onItemLongClick = { index, texture ->
+                editPopUp(index, texture)
+            }
+        )
         val recyclerView = RecyclerView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1186,12 +1254,10 @@ class DungeonActivity : AppCompatActivity() {
         layoutView.addView(recyclerView)
     }
 
-    private fun setPrimaryTextColor(textView: TextView) {
-        textView.setTextColor(getColor(R.color.primaryText))
-    }
-
-    class DungeonDescriptionAdapter :
-        ListAdapter<DescriptionItem, RecyclerView.ViewHolder>(DescriptionDiffCallback) {
+    class DungeonDescriptionAdapter(
+        private val onItemClick: (Int, Textures) -> Unit,
+        private val onItemLongClick: (Int, Textures) -> Unit
+    ) : ListAdapter<DescriptionItem, RecyclerView.ViewHolder>(DescriptionDiffCallback) {
 
         companion object {
             private const val TYPE_ROOM = 0
@@ -1232,6 +1298,63 @@ class DungeonActivity : AppCompatActivity() {
                     item.monster.name,
                     item.monster.description
                 )
+            }
+
+            holder.itemView.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) {
+                    val currentList = currentList
+                    when (val currentItem = currentList.getOrNull(pos)) {
+                        is DescriptionItem.Room -> {
+                            val idx = currentList.filterIsInstance<DescriptionItem.Room>()
+                                .indexOf(currentItem)
+                            if (idx >= 0) onItemClick(idx, Textures.ROOM)
+                        }
+
+                        is DescriptionItem.Trap -> {
+                            val idx = currentList.filterIsInstance<DescriptionItem.Trap>()
+                                .indexOf(currentItem)
+                            if (idx >= 0) onItemClick(idx, Textures.TRAP)
+                        }
+
+                        is DescriptionItem.Monster -> {
+                            val idx = currentList.filterIsInstance<DescriptionItem.Monster>()
+                                .indexOf(currentItem)
+                            if (idx >= 0) onItemClick(idx, Textures.ROAMING_MONSTER)
+                        }
+
+                        null -> {}
+                    }
+                }
+            }
+
+            holder.itemView.setOnLongClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) {
+                    val currentList = currentList
+                    when (val currentItem = currentList.getOrNull(pos)) {
+                        is DescriptionItem.Room -> {
+                            val idx = currentList.filterIsInstance<DescriptionItem.Room>()
+                                .indexOf(currentItem)
+                            if (idx >= 0) onItemLongClick(idx, Textures.ROOM)
+                        }
+
+                        is DescriptionItem.Trap -> {
+                            val idx = currentList.filterIsInstance<DescriptionItem.Trap>()
+                                .indexOf(currentItem)
+                            if (idx >= 0) onItemLongClick(idx, Textures.TRAP)
+                        }
+
+                        is DescriptionItem.Monster -> {
+                            val idx = currentList.filterIsInstance<DescriptionItem.Monster>()
+                                .indexOf(currentItem)
+                            if (idx >= 0) onItemLongClick(idx, Textures.ROAMING_MONSTER)
+                        }
+
+                        null -> {}
+                    }
+                }
+                true
             }
         }
     }
@@ -1302,22 +1425,6 @@ class DungeonActivity : AppCompatActivity() {
                 binding.textCardDescription.visibility = View.VISIBLE
                 binding.textCardDescription.text = desc
             }
-        }
-    }
-
-    inner class DungeonActivityGestureListener : GestureDetector.SimpleOnGestureListener() {
-        override fun onDown(motionEvent: MotionEvent): Boolean {
-            return true
-        }
-
-        override fun onSingleTapUp(motionEvent: MotionEvent): Boolean {
-            checkMotion(motionEvent)
-            return true
-        }
-
-        override fun onLongPress(motionEvent: MotionEvent) {
-            checkMotion(motionEvent)
-            super.onLongPress(motionEvent)
         }
     }
 }
