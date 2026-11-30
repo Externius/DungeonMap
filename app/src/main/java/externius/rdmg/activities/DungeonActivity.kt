@@ -11,7 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.os.SystemClock
-import android.text.Html
+import androidx.core.text.HtmlCompat
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -1411,7 +1411,7 @@ class DungeonActivity : AppCompatActivity() {
                         line
                     }
                 }
-            view.text = Html.fromHtml(formattedText, Html.FROM_HTML_MODE_LEGACY)
+            view.text = HtmlCompat.fromHtml(formattedText, HtmlCompat.FROM_HTML_MODE_LEGACY)
         }
     }
 
