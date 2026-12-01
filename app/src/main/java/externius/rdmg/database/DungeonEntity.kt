@@ -4,6 +4,10 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import externius.rdmg.models.DungeonTile
+import externius.rdmg.models.RoamingMonsterDescription
+import externius.rdmg.models.RoomDescription
+import externius.rdmg.models.TrapDescription
 
 @Entity(
     tableName = DungeonConstants.TABLE_DUNGEONS,
@@ -18,16 +22,16 @@ data class DungeonEntity(
     val dungeonName: String? = null,
 
     @ColumnInfo(name = DungeonConstants.LOADED_DUNGEON)
-    val loadedDungeon: String,
+    val loadedDungeon: List<List<DungeonTile>> = emptyList(),
 
     @ColumnInfo(name = DungeonConstants.LOADED_ROOM_DESCRIPTION)
-    val loadedRoomDescription: String? = null,
+    val loadedRoomDescription: List<RoomDescription>? = null,
 
     @ColumnInfo(name = DungeonConstants.LOADED_TRAP_DESCRIPTION)
-    val loadedTrapDescription: String? = null,
+    val loadedTrapDescription: List<TrapDescription>? = null,
 
     @ColumnInfo(name = DungeonConstants.LOADED_ROAMING_MONSTERS)
-    val loadedRoamingMonsters: String? = null,
+    val loadedRoamingMonsters: List<RoamingMonsterDescription>? = null,
 
     @ColumnInfo(name = DungeonConstants.DUNGEON_DIFFICULTY)
     val dungeonDifficulty: String? = null,

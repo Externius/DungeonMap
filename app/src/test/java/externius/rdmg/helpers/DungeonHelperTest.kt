@@ -15,7 +15,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestName
-import java.util.Scanner
 
 class DungeonHelperTest {
 
@@ -205,13 +204,7 @@ class DungeonHelperTest {
             return try {
                 val isStream = MainActivity::class.java.classLoader?.getResourceAsStream(resource)
                 isStream?.use { stream ->
-                    Scanner(stream).use { scanner ->
-                        val sb = StringBuilder()
-                        while (scanner.hasNextLine()) {
-                            sb.append(scanner.nextLine())
-                        }
-                        sb.toString()
-                    }
+                    JsonResourceLoader.loadFromStream(stream)
                 }
             } catch (ex: Exception) {
                 Log.e("readJSON", ex.message ?: "")
