@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import externius.rdmg.database.AppDatabase
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
+import externius.rdmg.models.DungeonTile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -44,7 +45,7 @@ class DungeonViewModelTest {
         withContext(Dispatchers.IO) {
             AppDatabase.getInstance(application).clearAllTables()
         }
-        val entity = createTestEntity("Test Dungeon VM", "{\"tiles\":[101]}")
+        val entity = createTestEntity("Test Dungeon VM")
         val id = viewModel.insertDungeon(entity)
         assertTrue("Inserted Id should be positive", id > 0)
 
@@ -58,7 +59,7 @@ class DungeonViewModelTest {
         withContext(Dispatchers.IO) {
             AppDatabase.getInstance(application).clearAllTables()
         }
-        val entity = createTestEntity("VM Update Test", "{\"tiles\":[102]}")
+        val entity = createTestEntity("VM Update Test")
         val id = viewModel.insertDungeon(entity)
 
         val initial = viewModel.getDungeonById(id)
@@ -74,7 +75,7 @@ class DungeonViewModelTest {
 
     @Test
     fun testRetainDungeonDataInViewModel() {
-        val tiles = arrayOf(arrayOf(externius.rdmg.models.DungeonTile(0, 0)))
+        val tiles = arrayOf(arrayOf(DungeonTile(0, 0)))
         val roomDesc = mutableListOf(
             externius.rdmg.models.RoomDescription(
                 "Room 1",
@@ -117,8 +118,8 @@ class DungeonViewModelTest {
 
     @Test
     fun testSetLoadedDungeonDataConsolidatedUpdate() {
-        val entity = createTestEntity("Consolidated Test", "{\"tiles\":[103]}")
-        val tiles = arrayOf(arrayOf(externius.rdmg.models.DungeonTile(1, 1)))
+        val entity = createTestEntity("Consolidated Test")
+        val tiles = arrayOf(arrayOf(DungeonTile(1, 1)))
         val roomDesc =
             listOf(externius.rdmg.models.RoomDescription("Room A", "Gold", "Orc", "Door S"))
         val trapDesc = listOf(externius.rdmg.models.TrapDescription("Trap A", "Arrow"))
@@ -168,13 +169,16 @@ class DungeonViewModelTest {
         assertEquals(trapPopupState, recreatedViewModel.editPopupState)
     }
 
-    private fun createTestEntity(name: String, loadedDungeon: String): DungeonEntity {
+    private fun createTestEntity(
+        name: String,
+        loadedDungeon: List<List<DungeonTile>> = listOf(listOf(DungeonTile(name.hashCode(), 0)))
+    ): DungeonEntity {
         return DungeonEntity(
             dungeonName = name,
             loadedDungeon = loadedDungeon,
-            loadedRoomDescription = "[]",
-            loadedTrapDescription = "[]",
-            loadedRoamingMonsters = "[]",
+            loadedRoomDescription = emptyList(),
+            loadedTrapDescription = emptyList(),
+            loadedRoamingMonsters = emptyList(),
             dungeonDifficulty = "Medium",
             partyLevel = "1",
             partySize = "4",

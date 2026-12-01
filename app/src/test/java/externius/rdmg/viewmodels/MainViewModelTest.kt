@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import externius.rdmg.database.AppDatabase
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
+import externius.rdmg.models.DungeonTile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ class MainViewModelTest {
         }
         withContext(Dispatchers.IO) {
             dungeonDao.deleteAll()
-            dungeonDao.insert(createTestEntity("Dungeon MVM 1", "{\"tiles\":[201]}"))
+            dungeonDao.insert(createTestEntity("Dungeon MVM 1"))
         }
 
         val summaries = viewModel.dungeonSummaries.first { it.isNotEmpty() }
@@ -61,7 +62,7 @@ class MainViewModelTest {
         val id: Long
         withContext(Dispatchers.IO) {
             dungeonDao.deleteAll()
-            id = dungeonDao.insert(createTestEntity("Dungeon MVM 2", "{\"tiles\":[202]}"))
+            id = dungeonDao.insert(createTestEntity("Dungeon MVM 2"))
         }
 
         val retrieved = viewModel.getDungeonById(id)
@@ -74,7 +75,7 @@ class MainViewModelTest {
         val id: Long
         withContext(Dispatchers.IO) {
             dungeonDao.deleteAll()
-            id = dungeonDao.insert(createTestEntity("Dungeon to delete", "{\"tiles\":[203]}"))
+            id = dungeonDao.insert(createTestEntity("Dungeon to delete"))
         }
 
         assertNotNull(viewModel.getDungeonById(id))
@@ -98,8 +99,8 @@ class MainViewModelTest {
         }
         withContext(Dispatchers.IO) {
             dungeonDao.deleteAll()
-            dungeonDao.insert(createTestEntity("Dungeon A", "{\"tiles\":[204]}"))
-            dungeonDao.insert(createTestEntity("Dungeon B", "{\"tiles\":[205]}"))
+            dungeonDao.insert(createTestEntity("Dungeon A"))
+            dungeonDao.insert(createTestEntity("Dungeon B"))
         }
 
         viewModel.deleteAllDungeons()
@@ -108,13 +109,16 @@ class MainViewModelTest {
         assertTrue(summaries.isEmpty())
     }
 
-    private fun createTestEntity(name: String, loadedDungeon: String): DungeonEntity {
+    private fun createTestEntity(
+        name: String,
+        loadedDungeon: List<List<DungeonTile>> = listOf(listOf(DungeonTile(name.hashCode(), 0)))
+    ): DungeonEntity {
         return DungeonEntity(
             dungeonName = name,
             loadedDungeon = loadedDungeon,
-            loadedRoomDescription = "[]",
-            loadedTrapDescription = "[]",
-            loadedRoamingMonsters = "[]",
+            loadedRoomDescription = emptyList(),
+            loadedTrapDescription = emptyList(),
+            loadedRoamingMonsters = emptyList(),
             dungeonDifficulty = "Medium",
             partyLevel = "1",
             partySize = "4",

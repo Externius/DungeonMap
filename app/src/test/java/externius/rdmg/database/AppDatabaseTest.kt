@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import externius.rdmg.models.DungeonTile
+import externius.rdmg.models.RoomDescription
+import externius.rdmg.models.TrapDescription
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.MatcherAssert.assertThat
@@ -41,22 +44,24 @@ class AppDatabaseTest {
 
     @Test
     fun testInsertAndGetById() = runTest {
-        val entity = createTestEntity("Dungeon 1", "{\"tiles\":[]}")
+        val testTiles = listOf(listOf(DungeonTile(1, 1)))
+        val entity = createTestEntity("Dungeon 1", testTiles)
         val id = dungeonDao.insert(entity)
         assertTrue("Inserted Id should be positive", id > 0)
 
         val retrieved = dungeonDao.getDungeonById(id)
         assertNotNull("Retrieved entity should not be null", retrieved)
         assertEquals("Dungeon 1", retrieved?.dungeonName)
-        assertEquals("{\"tiles\":[]}", retrieved?.loadedDungeon)
+        assertNotNull(retrieved?.loadedDungeon)
+        assertEquals(1, retrieved?.loadedDungeon?.size)
         assertEquals("Medium", retrieved?.dungeonDifficulty)
         assertEquals("4", retrieved?.partySize)
     }
 
     @Test
     fun testGetDungeonSummaries() = runTest {
-        val entity1 = createTestEntity("Dungeon_Alpha", "{\"tiles\":[1]}")
-        val entity2 = createTestEntity("Dungeon_Beta", "{\"tiles\":[2]}")
+        val entity1 = createTestEntity("Dungeon_Alpha")
+        val entity2 = createTestEntity("Dungeon_Beta")
 
         val id1 = dungeonDao.insert(entity1)
         val id2 = dungeonDao.insert(entity2)
@@ -75,7 +80,7 @@ class AppDatabaseTest {
 
     @Test
     fun testGetDungeonSummariesFlow() = runTest {
-        dungeonDao.insert(createTestEntity("Dungeon_Flow", "{\"tiles\":[100]}"))
+        dungeonDao.insert(createTestEntity("Dungeon_Flow"))
 
         val summaries = dungeonDao.getDungeonSummariesFlow().first()
         assertEquals(1, summaries.size)
@@ -84,27 +89,29 @@ class AppDatabaseTest {
 
     @Test
     fun testUpdateDungeon() = runTest {
-        val entity = createTestEntity("Dungeon_Initial", "{\"tiles\":[]}")
+        val entity = createTestEntity("Dungeon_Initial")
         val id = dungeonDao.insert(entity)
 
         val initial = dungeonDao.getDungeonById(id)
         assertNotNull(initial)
 
+        val room1 = RoomDescription("Room 1")
+        val trap1 = TrapDescription("Trap 1")
         val updatedEntity = initial!!.copy(
-            loadedRoomDescription = "[{\"name\":\"Room 1\"}]",
-            loadedTrapDescription = "[{\"name\":\"Trap 1\"}]"
+            loadedRoomDescription = listOf(room1),
+            loadedTrapDescription = listOf(trap1)
         )
         val updatedRows = dungeonDao.update(updatedEntity)
         assertEquals(1, updatedRows)
 
         val reFetched = dungeonDao.getDungeonById(id)
-        assertEquals("[{\"name\":\"Room 1\"}]", reFetched?.loadedRoomDescription)
-        assertEquals("[{\"name\":\"Trap 1\"}]", reFetched?.loadedTrapDescription)
+        assertEquals(listOf(room1), reFetched?.loadedRoomDescription)
+        assertEquals(listOf(trap1), reFetched?.loadedTrapDescription)
     }
 
     @Test
     fun testDeleteById() = runTest {
-        val id = dungeonDao.insert(createTestEntity("Dungeon_To_Delete", "{\"tiles\":[]}"))
+        val id = dungeonDao.insert(createTestEntity("Dungeon_To_Delete"))
         assertNotNull(dungeonDao.getDungeonById(id))
 
         val deletedRows = dungeonDao.deleteById(id)
@@ -114,21 +121,24 @@ class AppDatabaseTest {
 
     @Test
     fun testDeleteAll() = runTest {
-        dungeonDao.insert(createTestEntity("Test1", "{\"t\":1}"))
-        dungeonDao.insert(createTestEntity("Test2", "{\"t\":2}"))
+        dungeonDao.insert(createTestEntity("Test1"))
+        dungeonDao.insert(createTestEntity("Test2"))
         assertEquals(2, dungeonDao.getDungeonSummaries().size)
 
         dungeonDao.deleteAll()
         assertEquals(0, dungeonDao.getDungeonSummaries().size)
     }
 
-    private fun createTestEntity(name: String, loadedDungeon: String): DungeonEntity {
+    private fun createTestEntity(
+        name: String,
+        loadedDungeon: List<List<DungeonTile>> = listOf(listOf(DungeonTile(name.hashCode(), 0)))
+    ): DungeonEntity {
         return DungeonEntity(
             dungeonName = name,
             loadedDungeon = loadedDungeon,
-            loadedRoomDescription = "[]",
-            loadedTrapDescription = "[]",
-            loadedRoamingMonsters = "[]",
+            loadedRoomDescription = emptyList(),
+            loadedTrapDescription = emptyList(),
+            loadedRoamingMonsters = emptyList(),
             dungeonDifficulty = "Medium",
             partyLevel = "1",
             partySize = "4",

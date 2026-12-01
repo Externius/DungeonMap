@@ -67,18 +67,16 @@ import externius.rdmg.ui.dialogs.initViewTreeOwners
 import externius.rdmg.ui.theme.DungeonMapTheme
 import externius.rdmg.viewmodels.DungeonViewModel
 import externius.rdmg.views.DungeonMapView
+import externius.rdmg.helpers.JsonResourceLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.io.FileOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.Random
-import java.util.Scanner
-import javax.inject.Inject
 import kotlin.math.min
 
 const val SMALL = "Small"
@@ -91,8 +89,6 @@ class DungeonActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDungeonBinding
     private val viewModel: DungeonViewModel by viewModels()
 
-    @Inject
-    lateinit var json: Json
     private var exported = false
     private var dungeonDifficulty = 0
     private var partyLevel = 0
@@ -183,8 +179,10 @@ class DungeonActivity : AppCompatActivity() {
             extras = intent.extras
             setParameters()
             withContext(Dispatchers.IO) {
-                jsonMonster = readJSON(R.raw.monsters)
-                jsonTreasure = readJSON(R.raw.treasures)
+                jsonMonster =
+                    JsonResourceLoader.loadFromRawRes(this@DungeonActivity, R.raw.monsters)
+                jsonTreasure =
+                    JsonResourceLoader.loadFromRawRes(this@DungeonActivity, R.raw.treasures)
             }
             val dv = getDungeonView(loadedDungeon != null)
             dungeonView = dv
@@ -338,23 +336,6 @@ class DungeonActivity : AppCompatActivity() {
         exported = false
     }
 
-    private fun readJSON(id: Int): String? {
-        return try {
-            resources.openRawResource(id).use { isStream ->
-                Scanner(isStream).use { scanner ->
-                    val sb = StringBuilder()
-                    while (scanner.hasNextLine()) {
-                        sb.append(scanner.nextLine())
-                    }
-                    sb.toString()
-                }
-            }
-        } catch (ex: Exception) {
-            Log.e("DungeonActivity", "Read JSON file failed: $ex")
-            null
-        }
-    }
-
     private fun setBooleans(input: String?): Boolean {
         return !input.isNullOrEmpty() && input.equals("YES", ignoreCase = true)
     }
@@ -452,55 +433,13 @@ class DungeonActivity : AppCompatActivity() {
 
     private suspend fun getLoadedColumns(id: Long) {
         val entity = viewModel.getDungeonById(id) ?: return
-        val tiles = entity.loadedDungeon.takeIf { it.isNotBlank() }?.let {
-            runCatching { json.decodeFromString<Array<Array<DungeonTile>>>(it) }
-                .onFailure { e -> Log.e("DungeonActivity", "Failed to decode dungeon tiles", e) }
-                .getOrNull()
-        }
-        val rooms: List<RoomDescription>? =
-            entity.loadedRoomDescription?.takeIf { it.isNotBlank() }?.let {
-                runCatching { json.decodeFromString<List<RoomDescription>>(it) }
-                    .onFailure { e ->
-                        Log.e(
-                            "DungeonActivity",
-                            "Failed to decode room descriptions",
-                            e
-                        )
-                    }
-                    .getOrNull()
-            }
-        val traps: List<TrapDescription>? =
-            entity.loadedTrapDescription?.takeIf { it.isNotBlank() }?.let {
-                runCatching { json.decodeFromString<List<TrapDescription>>(it) }
-                    .onFailure { e ->
-                        Log.e(
-                            "DungeonActivity",
-                            "Failed to decode trap descriptions",
-                            e
-                        )
-                    }
-                    .getOrNull()
-            }
-        val monsters: List<RoamingMonsterDescription>? =
-            entity.loadedRoamingMonsters?.takeIf { it.isNotBlank() }?.let {
-                runCatching { json.decodeFromString<List<RoamingMonsterDescription>>(it) }
-                    .onFailure { e ->
-                        Log.e(
-                            "DungeonActivity",
-                            "Failed to decode roaming monsters",
-                            e
-                        )
-                    }
-                    .getOrNull()
-            }
-
         viewModel.setLoadedDungeonData(
             dungeonId = id,
             entity = entity,
-            dungeon = tiles,
-            rooms = rooms,
-            traps = traps,
-            monsters = monsters
+            dungeon = entity.loadedDungeon,
+            rooms = entity.loadedRoomDescription,
+            traps = entity.loadedTrapDescription,
+            monsters = entity.loadedRoamingMonsters
         )
     }
 
@@ -868,13 +807,9 @@ class DungeonActivity : AppCompatActivity() {
 
         if (id != -1L && currentEntity != null) {
             val updatedEntity = currentEntity.copy(
-                loadedRoomDescription = loadedRoomDescription?.let { json.encodeToString(it) },
-                loadedTrapDescription = loadedTrapDescription?.let { json.encodeToString(it) },
-                loadedRoamingMonsters = loadedRoamingMonsterDescription?.let {
-                    json.encodeToString(
-                        it
-                    )
-                }
+                loadedRoomDescription = loadedRoomDescription,
+                loadedTrapDescription = loadedTrapDescription,
+                loadedRoamingMonsters = loadedRoamingMonsterDescription
             )
             lifecycleScope.launch {
                 try {
@@ -902,13 +837,12 @@ class DungeonActivity : AppCompatActivity() {
             val createdTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
                 timeZone = java.util.TimeZone.getTimeZone("UTC")
             }.format(java.util.Date())
-            val loadedDungeonJson = dv?.dungeonTiles?.let { json.encodeToString(it) } ?: "[]"
             val newEntity = DungeonEntity(
                 dungeonName = "Dungeon_${getFormattedDate()}",
-                loadedDungeon = loadedDungeonJson,
-                loadedRoomDescription = dv?.roomDescription?.let { json.encodeToString(it) },
-                loadedTrapDescription = dv?.trapDescription?.let { json.encodeToString(it) },
-                loadedRoamingMonsters = dv?.roamingMonsterDescription?.let { json.encodeToString(it) },
+                loadedDungeon = dv?.dungeonTiles?.map { row -> row.toList() } ?: emptyList(),
+                loadedRoomDescription = dv?.roomDescription,
+                loadedTrapDescription = dv?.trapDescription,
+                loadedRoamingMonsters = dv?.roamingMonsterDescription,
                 dungeonDifficulty = ex?.getString(DungeonConstants.DUNGEON_DIFFICULTY),
                 partyLevel = ex?.getString(DungeonConstants.PARTY_LEVEL),
                 partySize = ex?.getString(DungeonConstants.PARTY_SIZE),

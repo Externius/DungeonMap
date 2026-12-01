@@ -130,24 +130,41 @@ class DungeonViewModel @Inject constructor(
     fun setLoadedDungeonData(
         dungeonId: Long,
         entity: DungeonEntity,
-        dungeon: Array<Array<DungeonTile>>?,
+        dungeon: List<List<DungeonTile>>?,
         rooms: List<RoomDescription>?,
         traps: List<TrapDescription>?,
         monsters: List<RoamingMonsterDescription>?
     ) {
-        val list = dungeon?.map { row -> row.toList() }
-        cachedDungeonList = list
-        cachedDungeonArray = dungeon?.map { it.clone() }?.toTypedArray()
+        cachedDungeonList = dungeon
+        cachedDungeonArray = dungeon?.map { row -> row.toTypedArray() }?.toTypedArray()
         _uiState.update {
             it.copy(
                 dungeonId = dungeonId,
                 loadedEntity = entity,
-                loadedDungeon = list,
+                loadedDungeon = dungeon,
                 loadedRoomDescription = rooms?.toList(),
                 loadedTrapDescription = traps?.toList(),
                 loadedRoamingMonsterDescription = monsters?.toList(),
             )
         }
+    }
+
+    fun setLoadedDungeonData(
+        dungeonId: Long,
+        entity: DungeonEntity,
+        dungeon: Array<Array<DungeonTile>>?,
+        rooms: List<RoomDescription>?,
+        traps: List<TrapDescription>?,
+        monsters: List<RoamingMonsterDescription>?
+    ) {
+        setLoadedDungeonData(
+            dungeonId = dungeonId,
+            entity = entity,
+            dungeon = dungeon?.map { row -> row.toList() },
+            rooms = rooms,
+            traps = traps,
+            monsters = monsters
+        )
     }
 
     fun setGeneratedDungeonData(
