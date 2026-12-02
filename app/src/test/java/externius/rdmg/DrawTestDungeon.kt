@@ -1,7 +1,7 @@
 package externius.rdmg
 
 import externius.rdmg.models.DungeonTile
-import externius.rdmg.models.Textures
+import externius.rdmg.models.enums.Textures
 
 internal object DrawTestDungeon {
 

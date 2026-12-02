@@ -1,4 +1,4 @@
-package externius.rdmg.models
+package externius.rdmg.models.enums
 
 import kotlinx.serialization.Serializable
 

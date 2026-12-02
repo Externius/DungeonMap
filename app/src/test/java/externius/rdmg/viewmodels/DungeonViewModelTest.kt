@@ -148,7 +148,7 @@ class DungeonViewModelTest {
     fun testRetainEditPopupStateInSavedStateHandle() {
         val roomPopupState = externius.rdmg.models.EditPopupState(
             index = 1,
-            texture = externius.rdmg.models.Textures.ROOM,
+            texture = externius.rdmg.models.enums.Textures.ROOM,
             monsterText = "Updated Monster",
             treasureText = "Updated Treasure",
         )
@@ -161,7 +161,7 @@ class DungeonViewModelTest {
 
         val trapPopupState = externius.rdmg.models.EditPopupState(
             index = 0,
-            texture = externius.rdmg.models.Textures.TRAP,
+            texture = externius.rdmg.models.enums.Textures.TRAP,
             descriptionText = "Updated Trap Description",
         )
         viewModel.editPopupState = trapPopupState

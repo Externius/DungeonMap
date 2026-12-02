@@ -1,7 +1,7 @@
 package externius.rdmg.helpers
 
 import externius.rdmg.models.DungeonTile
-import externius.rdmg.models.Textures
+import externius.rdmg.models.enums.Textures
 
 object RoomPosition {
     @JvmStatic var isUp: Boolean = false

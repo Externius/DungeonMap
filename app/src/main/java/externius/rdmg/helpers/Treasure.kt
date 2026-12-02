@@ -2,6 +2,7 @@ package externius.rdmg.helpers
 
 import externius.rdmg.models.DungeonParams
 import externius.rdmg.models.Treasures
+import externius.rdmg.models.enums.DungeonDifficulty
 import kotlin.math.floor
 
 internal object Treasure {
@@ -26,7 +27,7 @@ internal object Treasure {
             for (treasure in params.treasureList) {
                 val rarity = treasure.rarity ?: 0
                 val cost = treasure.cost ?: 0
-                if (rarity <= params.itemsRarity && cost < sumValue) {
+                if (rarity <= params.itemsRarity.level && cost < sumValue) {
                     result.add(treasure)
                 }
             }
@@ -35,7 +36,7 @@ internal object Treasure {
                 val rarity = treasure.rarity ?: 0
                 val cost = treasure.cost ?: 0
                 val types = treasure.types
-                if (rarity <= params.itemsRarity && cost < sumValue && types != null && types.contains(
+                if (rarity <= params.itemsRarity.level && cost < sumValue && types != null && types.contains(
                         params.monsterType
                     )
                 ) {
@@ -46,36 +47,37 @@ internal object Treasure {
         return result
     }
 
-    @JvmStatic
-    fun getTreasure(params: DungeonParams): String {
+    fun getTreasure(params: DungeonParams, dungeonHelper: DungeonHelper): String {
         if (floor(Math.random() * 100) > params.treasurePercentage) {
             return "${BASE}Empty"
         }
-        val sumValue = (treasureGP[params.partyLevel] * params.treasureValue).toInt()
+        val sumValue = (treasureGP[params.partyLevel] * params.treasureValue.multiplier).toInt()
         val filteredTreasures = getFiltered(params, sumValue)
         return BASE + calcTreasure(
             filteredTreasures,
             params.dungeonDifficulty,
             params.partyLevel,
-            sumValue
+            sumValue,
+            dungeonHelper
         )
     }
 
     private fun calcTreasure(
         filteredTreasures: List<Treasures>,
-        dungeonDifficulty: Int,
+        dungeonDifficulty: DungeonDifficulty,
         partyLevel: Int,
-        sumValue: Int
+        sumValue: Int,
+        dungeonHelper: DungeonHelper
     ): String {
         val sb = StringBuilder()
         var currentValue = 0
-        val targetItemCount = getItemsCount(dungeonDifficulty, partyLevel)
+        val targetItemCount = getItemsCount(dungeonDifficulty, partyLevel, dungeonHelper)
         var currentCount = 0
         var maxAttempt = filteredTreasures.size * 2
         val finalList = mutableListOf<Treasures>()
         while (currentCount < targetItemCount && maxAttempt > 0 && filteredTreasures.isNotEmpty()) {
             val currentTreasure =
-                filteredTreasures[DungeonHelper.getRandomInt(0, filteredTreasures.size)]
+                filteredTreasures[dungeonHelper.getRandomInt(0, filteredTreasures.size)]
             val cost = currentTreasure.cost ?: 0
             if (currentValue + cost < sumValue) {
                 currentValue += cost
@@ -94,18 +96,21 @@ internal object Treasure {
             }
             sb.append(key.name).append(", ")
         }
-        sb.append(DungeonHelper.getRandomInt(1, sumValue - currentValue))
+        sb.append(dungeonHelper.getRandomInt(1, sumValue - currentValue))
         sb.append(" gp")
         return sb.toString()
     }
 
-    private fun getItemsCount(dungeonDifficulty: Int, partyLevel: Int): Int {
+    private fun getItemsCount(
+        dungeonDifficulty: DungeonDifficulty,
+        partyLevel: Int,
+        dungeonHelper: DungeonHelper
+    ): Int {
         return when (dungeonDifficulty) {
-            0 -> DungeonHelper.getRandomInt(0, itemCount[partyLevel])
-            1 -> DungeonHelper.getRandomInt(2, itemCount[partyLevel])
-            2 -> DungeonHelper.getRandomInt(3, itemCount[partyLevel])
-            3 -> DungeonHelper.getRandomInt(4, itemCount[partyLevel])
-            else -> 0
+            DungeonDifficulty.Easy -> dungeonHelper.getRandomInt(0, itemCount[partyLevel])
+            DungeonDifficulty.Medium -> dungeonHelper.getRandomInt(2, itemCount[partyLevel])
+            DungeonDifficulty.Hard -> dungeonHelper.getRandomInt(3, itemCount[partyLevel])
+            DungeonDifficulty.Deadly -> dungeonHelper.getRandomInt(4, itemCount[partyLevel])
         }
     }
 }

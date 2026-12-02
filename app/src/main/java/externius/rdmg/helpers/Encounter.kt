@@ -60,13 +60,18 @@ internal object Encounter {
         return if (index != -1) challengeRatingXP[index] else 0
     }
 
-    private fun addMonster(filteredMonsters: MutableList<Monster>, currentXP: Int): String {
+    private fun addMonster(
+        filteredMonsters: MutableList<Monster>,
+        currentXP: Int,
+        dungeonHelper: DungeonHelper
+    ): String {
         val monsterCount = filteredMonsters.size
         var monster = 0
         var count: Int
         var allXP: Double
         while (monster < monsterCount) {
-            val currentMonster = filteredMonsters[DungeonHelper.getRandomInt(0, filteredMonsters.size)]
+            val currentMonster =
+                filteredMonsters[dungeonHelper.getRandomInt(0, filteredMonsters.size)]
             filteredMonsters.remove(currentMonster)
             val monsterXP = getMonsterXP(currentMonster)
             for (i in multipliers.indices.reversed()) {
@@ -95,16 +100,17 @@ internal object Encounter {
     private fun calcEncounter(
         filteredMonsters: MutableList<Monster>,
         sumXP: Int,
-        params: DungeonParams
+        params: DungeonParams,
+        dungeonHelper: DungeonHelper
     ): String {
         val result = StringBuilder()
         result.append(BASE)
         if (floor(Math.random() * 100) > 50) {
-            result.append(addMonster(filteredMonsters, sumXP))
+            result.append(addMonster(filteredMonsters, sumXP, dungeonHelper))
         } else {
-            val x = DungeonHelper.getRandomInt(2, params.dungeonDifficulty + 3)
+            val x = dungeonHelper.getRandomInt(2, params.dungeonDifficulty.index + 3)
             repeat(x) {
-                result.append(addMonster(filteredMonsters, sumXP / x))
+                result.append(addMonster(filteredMonsters, sumXP / x, dungeonHelper))
                 result.append(", ")
             }
             if (result.length >= 2) {
@@ -122,19 +128,18 @@ internal object Encounter {
         difficulty[3] = thresholds[params.partyLevel][3] * params.partySize
         val list = params.monsterList
         val filteredMonsters = ArrayList(list)
-        val sumXP = difficulty[params.dungeonDifficulty]
+        val sumXP = difficulty[params.dungeonDifficulty.index]
         return Pair(filteredMonsters, sumXP)
     }
 
-    @JvmStatic
-    fun getMonster(params: DungeonParams): String {
+    fun getMonster(params: DungeonParams, dungeonHelper: DungeonHelper): String {
         if (params.monsterType.equals("none", ignoreCase = true)) {
             return BASE + NONE
         }
         val (filteredMonsters, sumXP) = initEncounter(params)
         val checkResult = checkPossible(filteredMonsters, sumXP)
         return if (checkResult && floor(Math.random() * 100) <= params.monsterPercentage) {
-            calcEncounter(filteredMonsters, sumXP, params)
+            calcEncounter(filteredMonsters, sumXP, params, dungeonHelper)
         } else if (!checkResult) {
             BASE + NOT_SUITABLE
         } else {
@@ -142,16 +147,14 @@ internal object Encounter {
         }
     }
 
-    @JvmStatic
     fun getRoamingName(count: Int): String {
         return "ROAMING MONSTERS $count# "
     }
 
-    @JvmStatic
-    fun getRoamingMonster(params: DungeonParams): String {
+    fun getRoamingMonster(params: DungeonParams, dungeonHelper: DungeonHelper): String {
         val (filteredMonsters, sumXP) = initEncounter(params)
         return if (checkPossible(filteredMonsters, sumXP)) {
-            calcEncounter(filteredMonsters, sumXP, params).substring(10)
+            calcEncounter(filteredMonsters, sumXP, params, dungeonHelper).substring(10)
         } else {
             NOT_SUITABLE
         }

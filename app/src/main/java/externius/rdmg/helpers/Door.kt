@@ -1,7 +1,8 @@
 package externius.rdmg.helpers
 
 import externius.rdmg.models.DungeonTile
-import externius.rdmg.models.Textures
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.Textures
 
 object Door {
     private var wCount = 0
@@ -17,21 +18,21 @@ object Door {
     private val doorHP = intArrayOf(10, 10, 15, 15, 18, 18, 27)
     private val lockDifficulty = intArrayOf(5, 10, 15, 20, 25, 25, 30)
 
-    private fun getDoorDC(dungeonDifficulty: Int): Int {
+    private fun getDoorDC(dungeonDifficulty: DungeonDifficulty, dungeonHelper: DungeonHelper): Int {
         return when (dungeonDifficulty) {
-            0 -> DungeonHelper.getRandomInt(0, 2)
-            1 -> DungeonHelper.getRandomInt(1, 4)
-            2 -> DungeonHelper.getRandomInt(1, 6)
-            3 -> DungeonHelper.getRandomInt(2, 7)
-            else -> 0
+            DungeonDifficulty.Easy -> dungeonHelper.getRandomInt(0, 2)
+            DungeonDifficulty.Medium -> dungeonHelper.getRandomInt(1, 4)
+            DungeonDifficulty.Hard -> dungeonHelper.getRandomInt(1, 6)
+            DungeonDifficulty.Deadly -> dungeonHelper.getRandomInt(2, 7)
         }
     }
 
     private fun getState(
         texture: Textures,
         x: Int,
-        dungeonDifficulty: Int,
-        partyLevel: Int
+        dungeonDifficulty: DungeonDifficulty,
+        partyLevel: Int,
+        dungeonHelper: DungeonHelper
     ): String {
         return when (texture) {
             Textures.NO_CORRIDOR_DOOR_LOCKED, Textures.DOOR_LOCKED ->
@@ -42,7 +43,8 @@ object Door {
                     Trap.getCurrentTrap(
                         true,
                         dungeonDifficulty,
-                        partyLevel
+                        partyLevel,
+                        dungeonHelper
                     )
                 }"
 
@@ -53,14 +55,16 @@ object Door {
     private fun getDoorText(
         texture: Textures,
         x: Int,
-        dungeonDifficulty: Int,
-        partyLevel: Int
+        dungeonDifficulty: DungeonDifficulty,
+        partyLevel: Int,
+        dungeonHelper: DungeonHelper
     ): String {
         val state = getState(
             texture,
             x,
             dungeonDifficulty,
-            partyLevel
+            partyLevel,
+            dungeonHelper
         )
         return if (RoomPosition.isUp) {
             "South Entry #${sCount++}: ${doorTypes[x]}${state}\n"
@@ -73,12 +77,12 @@ object Door {
         }
     }
 
-    @JvmStatic
     fun getDoorDescription(
         dungeon: Array<Array<DungeonTile>>,
         doorList: List<DungeonTile>,
-        dungeonDifficulty: Int,
-        partyLevel: Int
+        dungeonDifficulty: DungeonDifficulty,
+        partyLevel: Int,
+        dungeonHelper: DungeonHelper
     ): String {
         val sb = StringBuilder()
         var start: Int
@@ -93,9 +97,10 @@ object Door {
             sb.append(
                 getDoorText(
                     door.texture,
-                    getDoorDC(dungeonDifficulty),
+                    getDoorDC(dungeonDifficulty, dungeonHelper),
                     dungeonDifficulty,
-                    partyLevel
+                    partyLevel,
+                    dungeonHelper
                 )
             )
             end = sb.length
@@ -107,13 +112,24 @@ object Door {
         return sb.toString()
     }
 
-    @JvmStatic
-    fun getNCDoor(door: DungeonTile, dungeonDifficulty: Int, partyLevel: Int): String {
-        val x = getDoorDC(dungeonDifficulty)
-        return ": ${doorTypes[x]}${getState(door.texture, x, dungeonDifficulty, partyLevel)}\n"
+    fun getNCDoor(
+        door: DungeonTile,
+        dungeonDifficulty: DungeonDifficulty,
+        partyLevel: Int,
+        dungeonHelper: DungeonHelper
+    ): String {
+        val x = getDoorDC(dungeonDifficulty, dungeonHelper)
+        return ": ${doorTypes[x]}${
+            getState(
+                door.texture,
+                x,
+                dungeonDifficulty,
+                partyLevel,
+                dungeonHelper
+            )
+        }\n"
     }
 
-    @JvmStatic
     fun getNCDoorDescription(
         dungeon: Array<Array<DungeonTile>>,
         closedList: List<DungeonTile>
@@ -144,7 +160,6 @@ object Door {
         return sb.toString()
     }
 
-    @JvmStatic
     fun checkNCDoor(dungeon: Array<Array<DungeonTile>>, x: Int, y: Int): Boolean {
         val tex = dungeon[x][y].texture
         return tex == Textures.NO_CORRIDOR_DOOR || tex == Textures.NO_CORRIDOR_DOOR_LOCKED || tex == Textures.NO_CORRIDOR_DOOR_TRAPPED

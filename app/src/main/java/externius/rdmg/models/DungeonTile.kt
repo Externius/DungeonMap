@@ -1,5 +1,6 @@
 package externius.rdmg.models
 
+import externius.rdmg.models.enums.Textures
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 

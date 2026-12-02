@@ -5,7 +5,12 @@ import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.helpers.DungeonHelperTest
 import externius.rdmg.models.DungeonParams
 import externius.rdmg.models.DungeonTile
-import externius.rdmg.models.Textures
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.ItemRarity
+import externius.rdmg.models.enums.Textures
+import externius.rdmg.models.enums.TreasureValue
+import kotlinx.serialization.json.Json
+import java.util.Random
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasItem
@@ -27,17 +32,21 @@ class DungeonTest {
 
     @Before
     fun setup() {
-        params = DungeonHelper.createParams(
+        val helper = DungeonHelper(
+            Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
+            Random()
+        )
+        params = helper.createParams(
             partyLevel = 1,
             partySize = 4,
-            dungeonDifficulty = 1,
-            treasureValue = 1.0,
-            itemsRarity = 3,
+            dungeonDifficulty = DungeonDifficulty.Medium,
+            treasureValue = TreasureValue.Standard,
+            itemsRarity = ItemRarity.Legendary,
             monsterType = "any",
             jsonMonster = DungeonHelperTest.readJSON("monsters.json") ?: "",
             jsonTreasure = DungeonHelperTest.readJSON("treasures.json") ?: ""
         )
-        dungeon = Dungeon(800, 800, 15, 10, 15, 15, true, 10, params)
+        dungeon = Dungeon(800, 800, 15, 10, 15, 15, true, 10, params, helper)
         dungeon.init()
     }
 
