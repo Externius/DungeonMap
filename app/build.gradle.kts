@@ -35,6 +35,11 @@ android {
         }
     }
 
+    lint {
+        warningsAsErrors = true
+        disable.addAll(listOf("GradleDependency", "NewerVersionAvailable"))
+    }
+
     buildFeatures {
         viewBinding = true
         compose = true
@@ -107,4 +112,10 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.uiautomator)
     androidTestImplementation(libs.androidx.test.ext.junit)
+}
+
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
 }
