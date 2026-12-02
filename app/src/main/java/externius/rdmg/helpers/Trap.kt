@@ -1,5 +1,7 @@
 package externius.rdmg.helpers
 
+import externius.rdmg.models.enums.DungeonDifficulty
+
 internal object Trap {
     private val trapSeverity = arrayOf("Setback", "Dangerous", "Deadly")
     private val trapSave = intArrayOf(10, 12, 16, 21)
@@ -87,20 +89,24 @@ internal object Trap {
         arrayOf("Energy Drain", "Constitution", "15", "15", "Dispel Magic", "false", "necrotic", "")
     )
 
-    private fun getTrapAttackBonus(trap: Array<String>, trapDanger: Int): String {
+    private fun getTrapAttackBonus(
+        trap: Array<String>,
+        trapDanger: Int,
+        dungeonHelper: DungeonHelper
+    ): String {
         return if (trap[5].toBoolean()) {
             val min = trapAttackBonus[trapDanger]
             val max = trapAttackBonus[trapDanger + 1]
-            ", (attack bonus +" + DungeonHelper.getRandomInt(min, max) + ")."
+            ", (attack bonus +" + dungeonHelper.getRandomInt(min, max) + ")."
         } else {
             "."
         }
     }
 
-    private fun getTrapSaveDC(trapDanger: Int): Int {
+    private fun getTrapSaveDC(trapDanger: Int, dungeonHelper: DungeonHelper): Int {
         val min = trapSave[trapDanger]
         val max = trapSave[trapDanger + 1]
-        return DungeonHelper.getRandomInt(min, max)
+        return dungeonHelper.getRandomInt(min, max)
     }
 
     private fun getTrapDamage(trapDanger: Int, partyLevel: Int): Int {
@@ -115,43 +121,50 @@ internal object Trap {
         }
     }
 
-    @JvmStatic
     fun getTrapName(count: Int): String {
         return "#TRAP$count#"
     }
 
-    private fun getTrapDanger(dungeonDifficulty: Int): Int {
+    private fun getTrapDanger(
+        dungeonDifficulty: DungeonDifficulty,
+        dungeonHelper: DungeonHelper
+    ): Int {
         return when (dungeonDifficulty) {
-            0 -> DungeonHelper.getRandomInt(0, 1)
-            1, 2 -> DungeonHelper.getRandomInt(0, 2)
-            3 -> DungeonHelper.getRandomInt(0, 3)
-            else -> 0
+            DungeonDifficulty.Easy -> dungeonHelper.getRandomInt(0, 1)
+            DungeonDifficulty.Medium, DungeonDifficulty.Hard -> dungeonHelper.getRandomInt(0, 2)
+            DungeonDifficulty.Deadly -> dungeonHelper.getRandomInt(0, 3)
         }
     }
 
-    @JvmStatic
-    fun getCurrentTrap(door: Boolean, dungeonDifficulty: Int, partyLevel: Int): String {
-        val trapDanger = getTrapDanger(dungeonDifficulty)
+    fun getCurrentTrap(
+        door: Boolean,
+        dungeonDifficulty: DungeonDifficulty,
+        partyLevel: Int,
+        dungeonHelper: DungeonHelper
+    ): String {
+        val trapDanger = getTrapDanger(dungeonDifficulty, dungeonHelper)
         val trap = if (door) {
-            trapDoorKind[DungeonHelper.getRandomInt(0, trapDoorKind.size)]
+            trapDoorKind[dungeonHelper.getRandomInt(0, trapDoorKind.size)]
         } else {
-            trapKind[DungeonHelper.getRandomInt(0, trapKind.size)]
+            trapKind[dungeonHelper.getRandomInt(0, trapKind.size)]
         }
         return if (trap[6].isNotEmpty()) {
             "${trap[0]} [${trapSeverity[trapDanger]}]: DC ${trap[2]} to spot, DC ${trap[3]} to disable (${trap[4]}), DC ${
                 getTrapSaveDC(
-                    trapDanger
+                    trapDanger,
+                    dungeonHelper
                 )
             } ${trap[1]} save or take ${
                 getTrapDamage(
                     trapDanger,
                     partyLevel
                 )
-            }D10 (${trap[6]}) damage${getTrapAttackBonus(trap, trapDanger)}"
+            }D10 (${trap[6]}) damage${getTrapAttackBonus(trap, trapDanger, dungeonHelper)}"
         } else {
             "${trap[0]} [${trapSeverity[trapDanger]}]: DC ${trap[2]} to spot, DC ${trap[3]} to disable (${trap[4]}), DC ${
                 getTrapSaveDC(
-                    trapDanger
+                    trapDanger,
+                    dungeonHelper
                 )
             } ${trap[1]} save or ${trap[7]}"
         }

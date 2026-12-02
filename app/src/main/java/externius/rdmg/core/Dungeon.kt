@@ -5,61 +5,46 @@ import externius.rdmg.models.DungeonParams
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
-import externius.rdmg.models.Textures
 import externius.rdmg.models.TrapDescription
+import externius.rdmg.models.enums.Textures
+import kotlinx.serialization.json.Json
+import java.util.Random
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-open class Dungeon {
+open class Dungeon(
+    val dungeonWidth: Int = 0,
+    val dungeonHeight: Int = 0,
+    var dungeonSize: Int = 0,
+    private val roomDensity: Int = 0,
+    var roomSizePercent: Int = 0,
+    private val trapPercent: Int = 0,
+    private val hasDeadEnds: Boolean = false,
+    private val roamingPercent: Int = 0,
+    var params: DungeonParams = DungeonParams(),
+    protected val dungeonHelper: DungeonHelper
+) {
     val rooms: MutableList<DungeonTile> = ArrayList()
     lateinit var dungeonTiles: Array<Array<DungeonTile>>
     var roomDescription: MutableList<RoomDescription> = ArrayList()
-    var dungeonWidth: Int = 0
-    var dungeonHeight: Int = 0
-    var dungeonSize: Int = 0
-    var roomSizePercent: Int = 0
     var roomSize: Int = 0
     var doors: MutableList<DungeonTile> = ArrayList()
-    var params: DungeonParams = DungeonParams()
-
     private var result: MutableList<DungeonTile> = ArrayList()
     private var corridors: MutableList<DungeonTile> = ArrayList()
     var trapDescription: MutableList<TrapDescription> = ArrayList()
         private set
     var roamingMonsterDescriptions: MutableList<RoamingMonsterDescription> = ArrayList()
         private set
-
-    private var roomDensity: Int = 0
-    private var trapPercent: Int = 0
-    private var roamingPercent: Int = 0
     private var trapCount: Int = 0
     private var roamingCount: Int = 0
     private var roomCount: Int = 0
-    private var hasDeadEnds: Boolean = false
 
-    constructor()
-
-    constructor(
-        dungeonWidth: Int,
-        dungeonHeight: Int,
-        dungeonSize: Int,
-        roomDensity: Int,
-        roomSizePercent: Int,
-        trapPercent: Int,
-        hasDeadEnds: Boolean,
-        roamingPercent: Int,
-        params: DungeonParams = DungeonParams()
-    ) {
-        this.dungeonWidth = dungeonWidth
-        this.dungeonHeight = dungeonHeight
-        this.dungeonSize = dungeonSize
-        this.roomDensity = roomDensity
-        this.roomSizePercent = roomSizePercent
-        this.trapPercent = trapPercent
-        this.roamingPercent = roamingPercent
-        this.hasDeadEnds = hasDeadEnds
-        this.params = params
-    }
+    constructor() : this(
+        dungeonHelper = DungeonHelper(
+            Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
+            Random()
+        )
+    )
 
     open fun generate() {
         init()
@@ -103,7 +88,7 @@ open class Dungeon {
         var count = 0
         var maxAttempts = corridors.size
         while (inCount > count && corridors.isNotEmpty() && maxAttempts > 0) {
-            val x = DungeonHelper.getRandomInt(0, corridors.size)
+            val x = dungeonHelper.getRandomInt(0, corridors.size)
             val i = corridors[x].i
             val j = corridors[x].j
             if (dungeonTiles[i][j].texture == Textures.CORRIDOR) {
@@ -124,7 +109,7 @@ open class Dungeon {
 
     private fun addTrap(x: Int, y: Int) {
         dungeonTiles[x][y].texture = Textures.TRAP
-        DungeonHelper.addTrapDescription(
+        dungeonHelper.addTrapDescription(
             dungeonTiles,
             x,
             y,
@@ -136,7 +121,7 @@ open class Dungeon {
 
     private fun addRoamingMonster(x: Int, y: Int) {
         dungeonTiles[x][y].texture = Textures.ROAMING_MONSTER
-        DungeonHelper.addRoamingMonsterDescription(
+        dungeonHelper.addRoamingMonsterDescription(
             dungeonTiles,
             x,
             y,
@@ -173,7 +158,7 @@ open class Dungeon {
         var maxAttempt = dungeonList.size * 2
         do {
             if (dungeonList.isEmpty()) break
-            val tile = dungeonList[DungeonHelper.getRandomInt(0, dungeonList.size)]
+            val tile = dungeonList[dungeonHelper.getRandomInt(0, dungeonList.size)]
             if (checkTileForDeadEnd(tile.i, tile.j)) {
                 dungeonTiles[tile.i][tile.j].texture = Textures.CORRIDOR
                 deadEnds.add(dungeonTiles[tile.i][tile.j])
@@ -208,8 +193,8 @@ open class Dungeon {
         var x: Int
         var y: Int
         do {
-            x = DungeonHelper.getRandomInt(1, dungeonTiles.size - 1)
-            y = DungeonHelper.getRandomInt(1, dungeonTiles.size - 1)
+            x = dungeonHelper.getRandomInt(1, dungeonTiles.size - 1)
+            y = dungeonHelper.getRandomInt(1, dungeonTiles.size - 1)
             entryIsOk = dungeonTiles[x][y].texture == Textures.MARBLE
         } while (!entryIsOk)
         dungeonTiles[x][y].texture = Textures.ENTRY
@@ -225,7 +210,7 @@ open class Dungeon {
             val end = doors[d + 1]
             for (i in 1 until dungeonTiles.size - 1) {
                 for (j in 1 until dungeonTiles.size - 1) {
-                    dungeonTiles[i][j].h = DungeonHelper.manhattan(abs(i - end.i), abs(j - end.j))
+                    dungeonTiles[i][j].h = dungeonHelper.manhattan(abs(i - end.i), abs(j - end.j))
                     dungeonTiles[i][j].g = 0
                     dungeonTiles[i][j].parent = null
                     dungeonTiles[i][j].f = 9999
@@ -357,9 +342,9 @@ open class Dungeon {
 
     internal open fun getDoorCount(down: Int, right: Int): Int {
         return if (down < 4 || right < 4) {
-            DungeonHelper.getRandomInt(1, 3)
+            dungeonHelper.getRandomInt(1, 3)
         } else {
-            DungeonHelper.getRandomInt(2, 5)
+            dungeonHelper.getRandomInt(2, 5)
         }
     }
 
@@ -384,7 +369,7 @@ open class Dungeon {
         }
         val newSize = doors.size
         val currentDoors = ArrayList(doors.subList(currentSize, newSize))
-        DungeonHelper.addRoomDescription(dungeonTiles, x, y, roomDescription, currentDoors, params)
+        dungeonHelper.addRoomDescription(dungeonTiles, x, y, roomDescription, currentDoors, params)
     }
 
     internal open fun addDoor(x: Int, y: Int, down: Int, right: Int) {
@@ -392,8 +377,8 @@ open class Dungeon {
         var doorX: Int
         var doorY: Int
         do {
-            doorX = DungeonHelper.getRandomInt(x, x + down)
-            doorY = DungeonHelper.getRandomInt(y, y + right)
+            doorX = dungeonHelper.getRandomInt(x, x + down)
+            doorY = dungeonHelper.getRandomInt(y, y + right)
             doorIsOK = checkDoor(doorX, doorY)
         } while (!doorIsOK)
     }
@@ -428,9 +413,9 @@ open class Dungeon {
     }
 
     internal open fun setDoor(x: Int, y: Int) {
-        if (DungeonHelper.getRandomInt(0, 101) < 40) {
+        if (dungeonHelper.getRandomInt(0, 101) < 40) {
             dungeonTiles[x][y].texture = Textures.DOOR_TRAPPED
-        } else if (DungeonHelper.getRandomInt(0, 101) < 50) {
+        } else if (dungeonHelper.getRandomInt(0, 101) < 50) {
             dungeonTiles[x][y].texture = Textures.DOOR_LOCKED
         } else {
             dungeonTiles[x][y].texture = Textures.DOOR
@@ -447,10 +432,10 @@ open class Dungeon {
         var right: Int
         var down: Int
         do {
-            x = DungeonHelper.getRandomInt(3, max)
-            y = DungeonHelper.getRandomInt(3, max)
-            right = DungeonHelper.getRandomInt(2, roomSize + 1)
-            down = DungeonHelper.getRandomInt(2, roomSize + 1)
+            x = dungeonHelper.getRandomInt(3, max)
+            y = dungeonHelper.getRandomInt(3, max)
+            right = dungeonHelper.getRandomInt(2, roomSize + 1)
+            down = dungeonHelper.getRandomInt(2, roomSize + 1)
             roomIsOk = checkTileGoodForRoom(x - 2, y - 2, right + 2, down + 2)
             failSafeCount--
         } while (!roomIsOk && failSafeCount > 0)

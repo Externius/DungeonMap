@@ -12,6 +12,9 @@ import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.Treasures
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.ItemRarity
+import externius.rdmg.models.enums.TreasureValue
 import kotlinx.serialization.json.Json
 import java.util.Random
 import javax.inject.Inject
@@ -20,8 +23,8 @@ import kotlin.math.floor
 
 @Singleton
 class DungeonHelper @Inject constructor(
-    private val json: Json = defaultJson,
-    private val random: Random = Random()
+    private val json: Json,
+    private val random: Random
 ) {
     fun parseMonsters(jsonMonster: String, partyLevel: Int, monsterType: String): List<Monster> {
         if (jsonMonster.isBlank()) return emptyList()
@@ -47,9 +50,9 @@ class DungeonHelper @Inject constructor(
     fun createParams(
         partyLevel: Int,
         partySize: Int,
-        dungeonDifficulty: Int,
-        treasureValue: Double,
-        itemsRarity: Int,
+        dungeonDifficulty: DungeonDifficulty,
+        treasureValue: TreasureValue,
+        itemsRarity: ItemRarity,
         monsterType: String,
         jsonMonster: String?,
         jsonTreasure: String?
@@ -107,7 +110,7 @@ class DungeonHelper @Inject constructor(
 
     private fun parseChallengeRating(ratio: String): Double {
         return try {
-            if (ratio.contains("/")) {
+            if (ratio.contains('/')) {
                 val rat = ratio.split("/")
                 val num = rat.getOrNull(0)?.toDoubleOrNull() ?: 0.0
                 val den = rat.getOrNull(1)?.toDoubleOrNull() ?: 1.0
@@ -140,7 +143,7 @@ class DungeonHelper @Inject constructor(
         roamingMonsterDescription.add(
             RoamingMonsterDescription(
                 Encounter.getRoamingName(roamingMonsterDescription.size + 1),
-                Encounter.getRoamingMonster(params)
+                Encounter.getRoamingMonster(params, this)
             )
         )
         dungeon[x][y].description = roamingMonsterDescription.size.toString()
@@ -151,14 +154,14 @@ class DungeonHelper @Inject constructor(
         x: Int,
         y: Int,
         trapDescription: MutableList<TrapDescription>,
-        dungeonDifficulty: Int,
+        dungeonDifficulty: DungeonDifficulty,
         partyLevel: Int
     ) {
         dungeon[x][y].index = trapDescription.size
         trapDescription.add(
             TrapDescription(
                 Trap.getTrapName(trapDescription.size + 1),
-                Trap.getCurrentTrap(false, dungeonDifficulty, partyLevel)
+                Trap.getCurrentTrap(false, dungeonDifficulty, partyLevel, this)
             )
         )
         dungeon[x][y].description = trapDescription.size.toString()
@@ -176,13 +179,14 @@ class DungeonHelper @Inject constructor(
         roomDescription.add(
             RoomDescription(
                 getRoomName(roomDescription.size + 1),
-                Treasure.getTreasure(params),
-                Encounter.getMonster(params),
+                Treasure.getTreasure(params, this),
+                Encounter.getMonster(params, this),
                 Door.getDoorDescription(
                     dungeon,
                     doorList,
                     params.dungeonDifficulty,
-                    params.partyLevel
+                    params.partyLevel,
+                    this
                 )
             )
         )
@@ -201,8 +205,8 @@ class DungeonHelper @Inject constructor(
         roomDescription.add(
             RoomDescription(
                 getRoomName(roomDescription.size + 1),
-                Treasure.getTreasure(params),
-                Encounter.getMonster(params),
+                Treasure.getTreasure(params, this),
+                Encounter.getMonster(params, this),
                 doors
             )
         )
@@ -212,88 +216,6 @@ class DungeonHelper @Inject constructor(
     private fun getRoomName(x: Int): String {
         return "#ROOM$x#"
     }
-
-    companion object {
-        val defaultJson = Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-            isLenient = true
-        }
-
-        private val defaultHelper = DungeonHelper()
-
-        fun getRandomInt(min: Int, max: Int): Int = defaultHelper.getRandomInt(min, max)
-
-        fun manhattan(dx: Int, dy: Int): Int = defaultHelper.manhattan(dx, dy)
-
-        fun createParams(
-            partyLevel: Int,
-            partySize: Int,
-            dungeonDifficulty: Int,
-            treasureValue: Double,
-            itemsRarity: Int,
-            monsterType: String,
-            jsonMonster: String?,
-            jsonTreasure: String?
-        ): DungeonParams = defaultHelper.createParams(
-            partyLevel,
-            partySize,
-            dungeonDifficulty,
-            treasureValue,
-            itemsRarity,
-            monsterType,
-            jsonMonster,
-            jsonTreasure
-        )
-
-        fun addRoamingMonsterDescription(
-            dungeon: Array<Array<DungeonTile>>,
-            x: Int,
-            y: Int,
-            roamingMonsterDescription: MutableList<RoamingMonsterDescription>,
-            params: DungeonParams
-        ) = defaultHelper.addRoamingMonsterDescription(
-            dungeon,
-            x,
-            y,
-            roamingMonsterDescription,
-            params
-        )
-
-        fun addTrapDescription(
-            dungeon: Array<Array<DungeonTile>>,
-            x: Int,
-            y: Int,
-            trapDescription: MutableList<TrapDescription>,
-            dungeonDifficulty: Int,
-            partyLevel: Int
-        ) = defaultHelper.addTrapDescription(
-            dungeon,
-            x,
-            y,
-            trapDescription,
-            dungeonDifficulty,
-            partyLevel
-        )
-
-        fun addRoomDescription(
-            dungeon: Array<Array<DungeonTile>>,
-            x: Int,
-            y: Int,
-            roomDescription: MutableList<RoomDescription>,
-            doorList: List<DungeonTile>,
-            params: DungeonParams
-        ) = defaultHelper.addRoomDescription(dungeon, x, y, roomDescription, doorList, params)
-
-        fun addNCRoomDescription(
-            dungeon: Array<Array<DungeonTile>>,
-            x: Int,
-            y: Int,
-            roomDescription: MutableList<RoomDescription>,
-            doors: String,
-            params: DungeonParams
-        ) = defaultHelper.addNCRoomDescription(dungeon, x, y, roomDescription, doors, params)
-    }
 }
 
 @Module
@@ -302,7 +224,11 @@ object HelperModule {
 
     @Provides
     @Singleton
-    fun provideJson(): Json = DungeonHelper.defaultJson
+    fun provideJson(): Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        isLenient = true
+    }
 
     @Provides
     @Singleton

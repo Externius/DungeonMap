@@ -1,6 +1,7 @@
 package externius.rdmg.models
 
 import android.os.Parcelable
+import externius.rdmg.models.enums.Textures
 import kotlinx.parcelize.Parcelize
 
 @Parcelize

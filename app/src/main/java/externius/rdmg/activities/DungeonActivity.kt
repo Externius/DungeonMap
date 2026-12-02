@@ -51,15 +51,25 @@ import externius.rdmg.database.DungeonEntity
 import externius.rdmg.databinding.ActivityDungeonBinding
 import externius.rdmg.databinding.ItemDescriptionCardBinding
 import externius.rdmg.databinding.ItemRoomCardBinding
+import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.helpers.Export
 import externius.rdmg.helpers.applyPrimaryStyle
+import javax.inject.Inject
 import externius.rdmg.models.DescriptionItem
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.EditPopupState
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
-import externius.rdmg.models.Textures
 import externius.rdmg.models.TrapDescription
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.DungeonSize
+import externius.rdmg.models.enums.ItemRarity
+import externius.rdmg.models.enums.RoamingMonsterFrequency
+import externius.rdmg.models.enums.RoomDensity
+import externius.rdmg.models.enums.RoomSize
+import externius.rdmg.models.enums.Textures
+import externius.rdmg.models.enums.TrapFrequency
+import externius.rdmg.models.enums.TreasureValue
 import externius.rdmg.ui.dialogs.RoomDetailsContent
 import externius.rdmg.ui.dialogs.RoomEditContent
 import externius.rdmg.ui.dialogs.TrapEditContent
@@ -79,12 +89,12 @@ import java.util.Locale
 import java.util.Random
 import kotlin.math.min
 
-const val SMALL = "Small"
-const val MEDIUM = "Medium"
-const val LARGE = "Large"
 
 @AndroidEntryPoint
 class DungeonActivity : AppCompatActivity() {
+
+    @Inject
+    lateinit var dungeonHelper: DungeonHelper
 
     private lateinit var binding: ActivityDungeonBinding
     private val viewModel: DungeonViewModel by viewModels()
@@ -102,6 +112,15 @@ class DungeonActivity : AppCompatActivity() {
     private var hasDeadEnds = false
     private var monsterType: String? = null
     private var dungeonView: DungeonMapView? = null
+
+    private var dungeonDifficultyEnum = DungeonDifficulty.Medium
+    private var dungeonSizeEnum = DungeonSize.Small
+    private var roomDensityEnum = RoomDensity.Low
+    private var roomSizeEnum = RoomSize.Small
+    private var trapFrequencyEnum = TrapFrequency.None
+    private var roamingMonsterFrequencyEnum = RoamingMonsterFrequency.None
+    private var treasureValueEnum = TreasureValue.Standard
+    private var itemRarityEnum = ItemRarity.Rare
 
     private val exportActivityResultLauncher: ActivityResultLauncher<String> =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri: Uri? ->
@@ -315,18 +334,30 @@ class DungeonActivity : AppCompatActivity() {
         }
         val mt = ex.getString(DungeonConstants.MONSTER_TYPE)
         val th = ex.getString("THEME")
-        dungeonDifficulty = setDungeonDifficulty(ex.getString(DungeonConstants.DUNGEON_DIFFICULTY))
-        dungeonSize = setDungeonSize(ex.getString(DungeonConstants.DUNGEON_SIZE))
-        roomDensity = setRoomDensity(ex.getString(DungeonConstants.ROOM_DENSITY))
-        roomSize = setRoomSize(ex.getString(DungeonConstants.ROOM_SIZE))
-        traps = setTraps(ex.getString(DungeonConstants.TRAPS))
+        dungeonDifficultyEnum =
+            DungeonDifficulty.fromString(ex.getString(DungeonConstants.DUNGEON_DIFFICULTY))
+        dungeonSizeEnum = DungeonSize.fromString(ex.getString(DungeonConstants.DUNGEON_SIZE))
+        roomDensityEnum = RoomDensity.fromString(ex.getString(DungeonConstants.ROOM_DENSITY))
+        roomSizeEnum = RoomSize.fromString(ex.getString(DungeonConstants.ROOM_SIZE))
+        trapFrequencyEnum = TrapFrequency.fromString(ex.getString(DungeonConstants.TRAPS))
         hasDeadEnds = setBooleans(ex.getString(DungeonConstants.DEAD_ENDS))
         hasCorridor = setBooleans(ex.getString(DungeonConstants.CORRIDORS))
         partySize = ex.getString(DungeonConstants.PARTY_SIZE)?.toIntOrNull() ?: 4
         partyLevel = ex.getString(DungeonConstants.PARTY_LEVEL)?.toIntOrNull() ?: 1
-        treasureValue = setTreasureValue(ex.getString(DungeonConstants.TREASURE_VALUE))
-        itemsRarity = setItemsRarity(ex.getString(DungeonConstants.ITEMS_RARITY))
-        roamingMonsters = setRoamingMonsters(ex.getString(DungeonConstants.ROAMING_MONSTERS))
+        treasureValueEnum = TreasureValue.fromString(ex.getString(DungeonConstants.TREASURE_VALUE))
+        itemRarityEnum = ItemRarity.fromString(ex.getString(DungeonConstants.ITEMS_RARITY))
+        roamingMonsterFrequencyEnum =
+            RoamingMonsterFrequency.fromString(ex.getString(DungeonConstants.ROAMING_MONSTERS))
+
+        dungeonDifficulty = dungeonDifficultyEnum.index
+        dungeonSize = dungeonSizeEnum.gridValue
+        roomDensity = roomDensityEnum.percentValue
+        roomSize = roomSizeEnum.percentValue
+        traps = trapFrequencyEnum.percentValue
+        roamingMonsters = roamingMonsterFrequencyEnum.percentValue
+        treasureValue = treasureValueEnum.multiplier
+        itemsRarity = itemRarityEnum.level
+
         if (!mt.isNullOrEmpty()) {
             monsterType = mt.lowercase()
         }
@@ -338,97 +369,6 @@ class DungeonActivity : AppCompatActivity() {
 
     private fun setBooleans(input: String?): Boolean {
         return !input.isNullOrEmpty() && input.equals("YES", ignoreCase = true)
-    }
-
-    private fun setDungeonDifficulty(dd: String?): Int {
-        if (!dd.isNullOrEmpty()) {
-            when (dd) {
-                "Easy" -> return 0
-                MEDIUM -> return 1
-                "Hard" -> return 2
-                "Deadly" -> return 3
-            }
-        }
-        return 0
-    }
-
-    private fun setDungeonSize(ds: String?): Int {
-        if (!ds.isNullOrEmpty()) {
-            when (ds) {
-                SMALL -> return 15
-                MEDIUM -> return 20
-                LARGE -> return 25
-            }
-        }
-        return 15
-    }
-
-    private fun setRoomDensity(rd: String?): Int {
-        if (!rd.isNullOrEmpty()) {
-            when (rd) {
-                "Low" -> return 20
-                MEDIUM -> return 30
-                "High" -> return 40
-            }
-        }
-        return 20
-    }
-
-    private fun setRoomSize(rs: String?): Int {
-        if (!rs.isNullOrEmpty()) {
-            when (rs) {
-                SMALL -> return 20
-                MEDIUM -> return 25
-                LARGE -> return 30
-            }
-        }
-        return 20
-    }
-
-    private fun setTraps(tr: String?): Int {
-        if (!tr.isNullOrEmpty()) {
-            when (tr) {
-                "None" -> return 0
-                "Few" -> return 15
-                "More" -> return 30
-            }
-        }
-        return 0
-    }
-
-    private fun setRoamingMonsters(rm: String?): Int {
-        if (!rm.isNullOrEmpty()) {
-            when (rm) {
-                "None" -> return 0
-                "Few" -> return 10
-                "More" -> return 20
-            }
-        }
-        return 0
-    }
-
-    private fun setTreasureValue(tV: String?): Double {
-        if (!tV.isNullOrEmpty()) {
-            when (tV) {
-                "Low" -> return 0.5
-                "Standard" -> return 1.0
-                "High" -> return 1.5
-            }
-        }
-        return 0.0
-    }
-
-    private fun setItemsRarity(iR: String?): Int {
-        if (!iR.isNullOrEmpty()) {
-            when (iR) {
-                "Common" -> return 0
-                "Uncommon" -> return 1
-                "Rare" -> return 2
-                "Very Rare" -> return 3
-                "Legendary" -> return 4
-            }
-        }
-        return 0
     }
 
     private suspend fun getLoadedColumns(id: Long) {
@@ -1116,6 +1056,10 @@ class DungeonActivity : AppCompatActivity() {
 
     private fun setDungeonParameters() {
         val dv = dungeonView ?: return
+        dv.dungeonHelper = dungeonHelper
+        dv.dungeonDifficultyEnum = dungeonDifficultyEnum
+        dv.treasureValueEnum = treasureValueEnum
+        dv.itemsRarityEnum = itemRarityEnum
         dv.dungeonHeight = area
         dv.dungeonWidth = area
         dv.dungeonSize = dungeonSize
@@ -1127,13 +1071,10 @@ class DungeonActivity : AppCompatActivity() {
         dv.trapPercent = traps
         dv.roamingPercent = roamingMonsters
         dv.partyLevel = partyLevel
-        dv.itemsRarity = itemsRarity
-        dv.treasureValue = treasureValue
         dv.layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        dv.dungeonDifficulty = dungeonDifficulty
         dv.partySize = partySize
         dv.monsterType = monsterType
         dv.hasDeadEnds = hasDeadEnds

@@ -38,8 +38,11 @@ import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
-import externius.rdmg.models.Textures
 import externius.rdmg.models.TrapDescription
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.ItemRarity
+import externius.rdmg.models.enums.Textures
+import externius.rdmg.models.enums.TreasureValue
 import kotlin.math.roundToLong
 
 class DungeonMapView @JvmOverloads constructor(
@@ -62,8 +65,11 @@ class DungeonMapView @JvmOverloads constructor(
     private var ncDoorTrapped: Bitmap? = null
     private var roomEdge: Bitmap? = null
 
-    var treasureValue: Double = 0.0
-    var itemsRarity: Int = 0
+    var dungeonHelper: DungeonHelper? = null
+    var dungeonDifficultyEnum: DungeonDifficulty = DungeonDifficulty.Medium
+    var treasureValueEnum: TreasureValue = TreasureValue.Standard
+    var itemsRarityEnum: ItemRarity = ItemRarity.Rare
+
     var dungeonTiles: Array<Array<DungeonTile>>? = null
     private val paint = Paint()
     private val srcRect = Rect()
@@ -85,7 +91,6 @@ class DungeonMapView @JvmOverloads constructor(
     var partyLevel: Int = 0
     var hasCorridor: Boolean = false
     var hasDeadEnds: Boolean = false
-    var dungeonDifficulty: Int = 0
     var partySize: Int = 0
     var monsterType: String? = null
     var theme: String? = null
@@ -153,12 +158,18 @@ class DungeonMapView @JvmOverloads constructor(
     fun generateDungeon() {
         scale = 1f
         offset = Offset.Zero
-        val params = DungeonHelper.createParams(
+        val helper = dungeonHelper ?: DungeonHelper(
+            kotlinx.serialization.json.Json {
+                ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true
+            },
+            java.util.Random()
+        )
+        val params = helper.createParams(
             partyLevel = partyLevel,
             partySize = partySize,
-            dungeonDifficulty = dungeonDifficulty,
-            treasureValue = treasureValue,
-            itemsRarity = itemsRarity,
+            dungeonDifficulty = dungeonDifficultyEnum,
+            treasureValue = treasureValueEnum,
+            itemsRarity = itemsRarityEnum,
             monsterType = monsterType ?: "",
             jsonMonster = jsonMonster ?: "",
             jsonTreasure = jsonTreasure ?: ""
@@ -169,7 +180,7 @@ class DungeonMapView @JvmOverloads constructor(
             val dungeon = Dungeon(
                 dungeonWidth, dungeonHeight, dungeonSize, roomDensity,
                 roomSizePercent, trapPercent, hasDeadEnds, roamingPercent,
-                params
+                params, helper
             )
             dungeon.generate()
             roomDescription = dungeon.roomDescription
@@ -179,7 +190,7 @@ class DungeonMapView @JvmOverloads constructor(
         } else {
             val dungeonNoCorridor = DungeonNoCorridor(
                 dungeonWidth, dungeonHeight, dungeonSize, roomSizePercent,
-                params
+                params, helper
             )
             dungeonNoCorridor.generate()
             roomDescription = dungeonNoCorridor.roomDescription
