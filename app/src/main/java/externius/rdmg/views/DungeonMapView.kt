@@ -32,17 +32,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.AbstractComposeView
 import androidx.core.graphics.withRotation
 import externius.rdmg.R
-import externius.rdmg.core.Dungeon
-import externius.rdmg.core.DungeonNoCorridor
-import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
-import externius.rdmg.models.enums.DungeonDifficulty
-import externius.rdmg.models.enums.ItemRarity
 import externius.rdmg.models.enums.Textures
-import externius.rdmg.models.enums.TreasureValue
 import kotlin.math.roundToLong
 
 class DungeonMapView @JvmOverloads constructor(
@@ -65,11 +59,6 @@ class DungeonMapView @JvmOverloads constructor(
     private var ncDoorTrapped: Bitmap? = null
     private var roomEdge: Bitmap? = null
 
-    var dungeonHelper: DungeonHelper? = null
-    var dungeonDifficultyEnum: DungeonDifficulty = DungeonDifficulty.Medium
-    var treasureValueEnum: TreasureValue = TreasureValue.Standard
-    var itemsRarityEnum: ItemRarity = ItemRarity.Rare
-
     var dungeonTiles: Array<Array<DungeonTile>>? = null
     private val paint = Paint()
     private val srcRect = Rect()
@@ -79,20 +68,9 @@ class DungeonMapView @JvmOverloads constructor(
     var trapDescription: List<TrapDescription> = ArrayList()
     var roamingMonsterDescription: List<RoamingMonsterDescription> = ArrayList()
 
-    var jsonMonster: String? = null
-    var jsonTreasure: String? = null
     var dungeonWidth: Int = 0
     var dungeonHeight: Int = 0
     var dungeonSize: Int = 0
-    var roomDensity: Int = 0
-    var roomSizePercent: Int = 0
-    var trapPercent: Int = 0
-    var roamingPercent: Int = 0
-    var partyLevel: Int = 0
-    var hasCorridor: Boolean = false
-    var hasDeadEnds: Boolean = false
-    var partySize: Int = 0
-    var monsterType: String? = null
     var theme: String? = null
 
     var scale: Float = 1f
@@ -112,6 +90,29 @@ class DungeonMapView @JvmOverloads constructor(
         val canvasX = (touchX - offset.x - cx) / currentScale + cx
         val canvasY = (touchY - offset.y - cy) / currentScale + cy
         return Offset(canvasX, canvasY)
+    }
+
+    fun updateDescriptions(
+        roomDescription: List<RoomDescription>,
+        trapDescription: List<TrapDescription>,
+        roamingMonsterDescription: List<RoamingMonsterDescription>
+    ) {
+        this.roomDescription = roomDescription
+        this.trapDescription = trapDescription
+        this.roamingMonsterDescription = roamingMonsterDescription
+        invalidate()
+        onRenderTrigger?.invoke()
+    }
+
+    fun loadDungeon(
+        dungeonTiles: List<List<DungeonTile>>,
+        roomDescription: List<RoomDescription>,
+        trapDescription: List<TrapDescription>,
+        hasCorridor: Boolean,
+        roamingMonsterDescription: List<RoamingMonsterDescription>
+    ) {
+        val array = dungeonTiles.map { it.toTypedArray() }.toTypedArray()
+        loadDungeon(array, roomDescription, trapDescription, hasCorridor, roamingMonsterDescription)
     }
 
     fun loadDungeon(
@@ -153,50 +154,6 @@ class DungeonMapView @JvmOverloads constructor(
                 }
             }
         }
-    }
-
-    fun generateDungeon() {
-        scale = 1f
-        offset = Offset.Zero
-        val helper = dungeonHelper ?: DungeonHelper(
-            kotlinx.serialization.json.Json {
-                ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true
-            },
-            java.util.Random()
-        )
-        val params = helper.createParams(
-            partyLevel = partyLevel,
-            partySize = partySize,
-            dungeonDifficulty = dungeonDifficultyEnum,
-            treasureValue = treasureValueEnum,
-            itemsRarity = itemsRarityEnum,
-            monsterType = monsterType ?: "",
-            jsonMonster = jsonMonster ?: "",
-            jsonTreasure = jsonTreasure ?: ""
-        )
-        setPaint()
-        setBitmaps(hasCorridor)
-        if (hasCorridor) {
-            val dungeon = Dungeon(
-                dungeonWidth, dungeonHeight, dungeonSize, roomDensity,
-                roomSizePercent, trapPercent, hasDeadEnds, roamingPercent,
-                params, helper
-            )
-            dungeon.generate()
-            roomDescription = dungeon.roomDescription
-            trapDescription = dungeon.trapDescription
-            roamingMonsterDescription = dungeon.roamingMonsterDescriptions
-            dungeonTiles = dungeon.dungeonTiles
-        } else {
-            val dungeonNoCorridor = DungeonNoCorridor(
-                dungeonWidth, dungeonHeight, dungeonSize, roomSizePercent,
-                params, helper
-            )
-            dungeonNoCorridor.generate()
-            roomDescription = dungeonNoCorridor.roomDescription
-            dungeonTiles = dungeonNoCorridor.dungeonTiles
-        }
-        onRenderTrigger?.invoke()
     }
 
     private fun setPaint() {
