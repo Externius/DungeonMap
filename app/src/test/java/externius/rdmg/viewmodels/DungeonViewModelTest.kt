@@ -1,18 +1,32 @@
 package externius.rdmg.viewmodels
 
 import android.app.Application
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import externius.rdmg.R
 import externius.rdmg.database.AppDatabase
+import externius.rdmg.database.DungeonConstants
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
+import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.models.DungeonTile
-import kotlinx.coroutines.Dispatchers
+import externius.rdmg.models.EditPopupState
+import externius.rdmg.models.RoamingMonsterDescription
+import externius.rdmg.models.RoomDescription
+import externius.rdmg.models.TrapDescription
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.DungeonSize
+import externius.rdmg.models.enums.Textures
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import org.junit.Assert.assertArrayEquals
+import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -21,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.util.Random
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -30,70 +45,88 @@ class DungeonViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var application: Application
+    private lateinit var database: AppDatabase
     private lateinit var dungeonDao: DungeonDao
+    private lateinit var dungeonHelper: DungeonHelper
     private lateinit var viewModel: DungeonViewModel
 
     @Before
     fun setUp() {
         application = ApplicationProvider.getApplicationContext()
-        dungeonDao = AppDatabase.getInstance(application).dungeonDao()
-        viewModel = DungeonViewModel(dungeonDao, SavedStateHandle())
+        database = Room.inMemoryDatabaseBuilder(application, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(mainDispatcherRule.testDispatcher.asExecutor())
+            .setTransactionExecutor(mainDispatcherRule.testDispatcher.asExecutor())
+            .build()
+        dungeonDao = database.dungeonDao()
+        dungeonHelper = DungeonHelper(
+            Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
+            Random(),
+        )
+        viewModel = DungeonViewModel(
+            dungeonDao = dungeonDao,
+            dungeonHelper = dungeonHelper,
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.testDispatcher,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
     }
 
     @Test
-    fun testInsertAndGetDungeon() = runTest {
-        withContext(Dispatchers.IO) {
-            AppDatabase.getInstance(application).clearAllTables()
+    fun testInitDungeonWithExistingIdLoadsFromDatabase() = runTest {
+        val entity = createTestEntity("Database Test Dungeon")
+        val id = dungeonDao.insert(entity)
+        val bundle = Bundle().apply {
+            putLong(DungeonConstants.DUNGEON_ID, id)
         }
-        val entity = createTestEntity("Test Dungeon VM")
-        val id = viewModel.insertDungeon(entity)
-        assertTrue("Inserted Id should be positive", id > 0)
 
-        val retrieved = viewModel.getDungeonById(id)
-        assertNotNull("Retrieved entity should not be null", retrieved)
-        assertEquals("Test Dungeon VM", retrieved?.dungeonName)
+        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
+
+        val state = viewModel.uiState.value
+        assertEquals(id, state.dungeonId)
+        assertEquals("Database Test Dungeon", state.loadedEntity?.dungeonName)
     }
 
     @Test
-    fun testUpdateDungeon() = runTest {
-        withContext(Dispatchers.IO) {
-            AppDatabase.getInstance(application).clearAllTables()
+    fun testInitDungeonWithMainActivityDungeonIdKeyLoadsFromDatabase() = runTest {
+        val entity = createTestEntity("MainActivity Extra Key Dungeon")
+        val id = dungeonDao.insert(entity)
+        val bundle = Bundle().apply {
+            putLong("DUNGEON_ID", id)
         }
-        val entity = createTestEntity("VM Update Test")
-        val id = viewModel.insertDungeon(entity)
 
-        val initial = viewModel.getDungeonById(id)
-        assertNotNull(initial)
+        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
 
-        val updated = initial!!.copy(dungeonDifficulty = "Hard")
-        val count = viewModel.updateDungeon(updated)
-        assertEquals(1, count)
-
-        val reFetched = viewModel.getDungeonById(id)
-        assertEquals("Hard", reFetched?.dungeonDifficulty)
+        val state = viewModel.uiState.value
+        assertEquals(id, state.dungeonId)
+        assertEquals("MainActivity Extra Key Dungeon", state.loadedEntity?.dungeonName)
     }
 
     @Test
     fun testRetainDungeonDataInViewModel() {
-        val tiles = arrayOf(arrayOf(DungeonTile(0, 0)))
+        val tiles = listOf(listOf(DungeonTile(0, 0)))
         val roomDesc = mutableListOf(
-            externius.rdmg.models.RoomDescription(
+            RoomDescription(
                 "Room 1",
                 "10 Gp",
                 "Giant Wolf Spider (CR: 1/4) 50 XP",
                 "Door N",
-            )
+            ),
         )
-        val trapDesc = mutableListOf(externius.rdmg.models.TrapDescription("Trap 1", "Pit"))
+        val trapDesc = mutableListOf(TrapDescription("Trap 1", "Pit"))
         val monsterDesc =
-            mutableListOf(externius.rdmg.models.RoamingMonsterDescription("Monster 1", "Orc"))
+            mutableListOf(RoamingMonsterDescription("Monster 1", "Orc"))
 
         viewModel.loadedDungeon = tiles
         viewModel.loadedRoomDescription = roomDesc
         viewModel.loadedTrapDescription = trapDesc
         viewModel.loadedRoamingMonsterDescription = monsterDesc
 
-        assertArrayEquals(tiles, viewModel.loadedDungeon)
+        assertEquals(tiles, viewModel.loadedDungeon)
         assertEquals(roomDesc, viewModel.loadedRoomDescription)
         assertEquals(trapDesc, viewModel.loadedTrapDescription)
         assertEquals(monsterDesc, viewModel.loadedRoamingMonsterDescription)
@@ -107,7 +140,7 @@ class DungeonViewModelTest {
         assertEquals(42L, viewModel.uiState.value.dungeonId)
 
         val roomDesc = listOf(
-            externius.rdmg.models.RoomDescription("Room 1", "10 Gold", "Goblin", "Door E")
+            RoomDescription("Room 1", "10 Gold", "Goblin", "Door E")
         )
         viewModel.loadedRoomDescription = roomDesc.toMutableList()
 
@@ -117,56 +150,132 @@ class DungeonViewModelTest {
     }
 
     @Test
-    fun testSetLoadedDungeonDataConsolidatedUpdate() {
-        val entity = createTestEntity("Consolidated Test")
-        val tiles = arrayOf(arrayOf(DungeonTile(1, 1)))
-        val roomDesc =
-            listOf(externius.rdmg.models.RoomDescription("Room A", "Gold", "Orc", "Door S"))
-        val trapDesc = listOf(externius.rdmg.models.TrapDescription("Trap A", "Arrow"))
-        val monsterDesc =
-            listOf(externius.rdmg.models.RoamingMonsterDescription("Monster A", "Zombie"))
-
-        viewModel.setLoadedDungeonData(
-            dungeonId = 99L,
-            entity = entity,
-            dungeon = tiles,
-            rooms = roomDesc,
-            traps = trapDesc,
-            monsters = monsterDesc
+    fun testRetainEditPopupStateInSavedStateHandle() {
+        val savedStateHandle = SavedStateHandle()
+        val testViewModel = DungeonViewModel(
+            dungeonDao = dungeonDao,
+            dungeonHelper = dungeonHelper,
+            savedStateHandle = savedStateHandle,
+            defaultDispatcher = mainDispatcherRule.testDispatcher,
         )
 
-        val state = viewModel.uiState.value
-        assertEquals(99L, state.dungeonId)
-        assertEquals(entity, state.loadedEntity)
-        assertEquals(roomDesc, state.loadedRoomDescription)
-        assertEquals(trapDesc, state.loadedTrapDescription)
-        assertEquals(monsterDesc, state.loadedRoamingMonsterDescription)
-        assertArrayEquals(tiles, viewModel.loadedDungeon)
-    }
-
-    @Test
-    fun testRetainEditPopupStateInSavedStateHandle() {
-        val roomPopupState = externius.rdmg.models.EditPopupState(
+        val roomPopupState = EditPopupState(
             index = 1,
-            texture = externius.rdmg.models.enums.Textures.ROOM,
+            texture = Textures.ROOM,
             monsterText = "Updated Monster",
             treasureText = "Updated Treasure",
         )
-        viewModel.editPopupState = roomPopupState
+        testViewModel.editPopupState = roomPopupState
 
-        assertEquals(roomPopupState, viewModel.editPopupState)
+        assertEquals(roomPopupState, testViewModel.editPopupState)
 
-        var recreatedViewModel = DungeonViewModel(dungeonDao, viewModel.savedStateHandle)
+        var recreatedViewModel = DungeonViewModel(
+            dungeonDao = dungeonDao,
+            dungeonHelper = dungeonHelper,
+            savedStateHandle = savedStateHandle,
+            defaultDispatcher = mainDispatcherRule.testDispatcher,
+        )
         assertEquals(roomPopupState, recreatedViewModel.editPopupState)
 
-        val trapPopupState = externius.rdmg.models.EditPopupState(
+        val trapPopupState = EditPopupState(
             index = 0,
-            texture = externius.rdmg.models.enums.Textures.TRAP,
+            texture = Textures.TRAP,
             descriptionText = "Updated Trap Description",
         )
-        viewModel.editPopupState = trapPopupState
-        recreatedViewModel = DungeonViewModel(dungeonDao, viewModel.savedStateHandle)
+        testViewModel.editPopupState = trapPopupState
+        recreatedViewModel = DungeonViewModel(
+            dungeonDao = dungeonDao,
+            dungeonHelper = dungeonHelper,
+            savedStateHandle = savedStateHandle,
+            defaultDispatcher = mainDispatcherRule.testDispatcher,
+        )
         assertEquals(trapPopupState, recreatedViewModel.editPopupState)
+    }
+
+    @Test
+    fun testInitDungeonParsesExtrasAndGeneratesNewDungeon() = runTest {
+        val bundle = Bundle().apply {
+            putString(DungeonConstants.DUNGEON_DIFFICULTY, "Hard")
+            putString(DungeonConstants.DUNGEON_SIZE, "Medium")
+            putString(DungeonConstants.CORRIDORS, "YES")
+        }
+
+        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
+
+        val state = viewModel.uiState.value
+        assertEquals(DungeonDifficulty.Hard, state.dungeonConfig.dungeonDifficultyEnum)
+        assertEquals(DungeonSize.Medium, state.dungeonConfig.dungeonSizeEnum)
+        assertTrue(state.dungeonConfig.hasCorridor)
+        assertNotNull(state.loadedDungeon)
+    }
+
+    @Test
+    fun testInitDungeonHandlesNonStringBundleExtrasWithoutCrashing() = runTest {
+        val bundle = Bundle().apply {
+            putLong("SOME_LONG_KEY", 12345L)
+            putInt("SOME_INT_KEY", 42)
+            putBoolean("SOME_BOOL_KEY", true)
+            putString(DungeonConstants.DUNGEON_DIFFICULTY, "Hard")
+        }
+
+        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
+
+        val state = viewModel.uiState.value
+        assertEquals("12345", state.dungeonConfig.rawExtras["SOME_LONG_KEY"])
+        assertEquals("42", state.dungeonConfig.rawExtras["SOME_INT_KEY"])
+        assertEquals("true", state.dungeonConfig.rawExtras["SOME_BOOL_KEY"])
+        assertEquals(DungeonDifficulty.Hard, state.dungeonConfig.dungeonDifficultyEnum)
+    }
+
+    @Test
+    fun testSaveDataInsertsNewDungeonAndEmitsToastEvent() = runTest {
+        viewModel.loadedDungeon = listOf(listOf(DungeonTile(99999, 88888)))
+        viewModel.loadedRoomDescription = emptyList()
+        viewModel.loadedTrapDescription = emptyList()
+        viewModel.loadedRoamingMonsterDescription = emptyList()
+
+        viewModel.saveData()
+
+        val state = viewModel.uiState.value
+        assertTrue("Saved dungeonId should be positive", state.dungeonId > 0)
+        assertNotNull(state.loadedEntity)
+
+        val event = viewModel.uiEvent.first()
+        assertTrue(event is DungeonUiEvent.ShowToastRes)
+        assertEquals(R.string.dungeon_saved, (event as DungeonUiEvent.ShowToastRes).messageResId)
+    }
+
+    @Test
+    fun testOnExportClickedEmitsEventsCorrectly() = runTest {
+        viewModel.onExportClicked(isStorageWritable = true)
+
+        val event = viewModel.uiEvent.first()
+        assertTrue(event is DungeonUiEvent.LaunchExportPicker)
+
+        viewModel.onExportCompleted(success = true)
+        assertTrue(viewModel.uiState.value.isExported)
+
+        viewModel.onExportClicked(isStorageWritable = true)
+        val secondEvent = viewModel.uiEvent.first()
+        assertTrue(secondEvent is DungeonUiEvent.ShowToastRes)
+        assertEquals(
+            R.string.dungeon_already_exported,
+            (secondEvent as DungeonUiEvent.ShowToastRes).messageResId
+        )
+    }
+
+    @Test
+    fun testGenerateDungeonHandlesErrorGracefully() = runTest {
+        viewModel.generateDungeon(0)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        val event = viewModel.uiEvent.first()
+        assertTrue(event is DungeonUiEvent.ShowToastRes)
+        assertEquals(
+            R.string.dungeon_generation_error,
+            (event as DungeonUiEvent.ShowToastRes).messageResId
+        )
     }
 
     private fun createTestEntity(
