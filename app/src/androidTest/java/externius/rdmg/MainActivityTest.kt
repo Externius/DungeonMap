@@ -1,6 +1,5 @@
 package externius.rdmg
 
-import android.os.Environment
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
@@ -12,6 +11,8 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
+import org.hamcrest.Matcher
+import org.hamcrest.Matchers.allOf
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -86,6 +87,23 @@ class MainActivityTest {
     }
 
     companion object {
+        private fun <T> first(matcher: Matcher<T>): Matcher<T> {
+            return object : org.hamcrest.BaseMatcher<T>() {
+                private var isFirst = true
+                override fun describeTo(description: org.hamcrest.Description) {
+                    description.appendText("is first matching item")
+                }
+
+                override fun matches(item: Any?): Boolean {
+                    if (isFirst && matcher.matches(item)) {
+                        isFirst = false
+                        return true
+                    }
+                    return false
+                }
+            }
+        }
+
         @JvmStatic
         fun generateDungeon() {
             onView(withId(R.id.generate_button)).perform(click())
@@ -108,18 +126,28 @@ class MainActivityTest {
             onView(withId(R.id.dungeon_activity_generate_button)).check(matches(isDisplayed()))
             onView(withId(R.id.dungeon_activity_export_button)).perform(scrollTo())
             onView(withId(R.id.dungeon_activity_export_button)).check(matches(isDisplayed()))
-            onView(withText("#ROOM1#")).perform(scrollTo())
-            onView(withText("#ROOM1#")).check(matches(isDisplayed()))
+            onView(
+                first(
+                    allOf(
+                        withId(R.id.text_room_name),
+                        withText("#ROOM1#")
+                    )
+                )
+            ).perform(scrollTo())
+            onView(first(allOf(withId(R.id.text_room_name), withText("#ROOM1#")))).check(
+                matches(
+                    isDisplayed()
+                )
+            )
             val description = Description.createTestDescription(className, name)
             takeScreenshot(description)
         }
 
         @JvmStatic
         fun takeScreenshot(description: Description) {
-            val path = File(
-                Environment.getExternalStorageDirectory().absolutePath +
-                        "/screenshots/" + getApplicationContext<android.content.Context>().packageName
-            )
+            val context = getApplicationContext<android.content.Context>()
+            val baseDir = context.getExternalFilesDir(null) ?: context.filesDir
+            val path = File(baseDir, "screenshots/${context.packageName}")
             if (!path.exists()) {
                 if (path.mkdirs()) {
                     takeIt(path, description)

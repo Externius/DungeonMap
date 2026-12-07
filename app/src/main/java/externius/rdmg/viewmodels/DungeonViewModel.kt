@@ -437,11 +437,15 @@ class DungeonViewModel @Inject constructor(
             val list = state.loadedRoomDescription?.toMutableList() ?: return@update state
             if (index in list.indices) {
                 list[index] = room
-                state.copy(loadedRoomDescription = list.toList())
+                state.copy(
+                    loadedRoomDescription = list.toList(),
+                    editPopupState = null
+                )
             } else {
                 state
             }
         }
+        savedStateHandle[KEY_EDIT_POPUP_STATE] = null
     }
 
     fun updateTrapDescriptionAt(index: Int, trap: TrapDescription) {
@@ -449,11 +453,15 @@ class DungeonViewModel @Inject constructor(
             val list = state.loadedTrapDescription?.toMutableList() ?: return@update state
             if (index in list.indices) {
                 list[index] = trap
-                state.copy(loadedTrapDescription = list.toList())
+                state.copy(
+                    loadedTrapDescription = list.toList(),
+                    editPopupState = null
+                )
             } else {
                 state
             }
         }
+        savedStateHandle[KEY_EDIT_POPUP_STATE] = null
     }
 
     fun updateRoamingMonsterDescriptionAt(index: Int, monster: RoamingMonsterDescription) {
@@ -461,11 +469,15 @@ class DungeonViewModel @Inject constructor(
             val list = state.loadedRoamingMonsterDescription?.toMutableList() ?: return@update state
             if (index in list.indices) {
                 list[index] = monster
-                state.copy(loadedRoamingMonsterDescription = list.toList())
+                state.copy(
+                    loadedRoamingMonsterDescription = list.toList(),
+                    editPopupState = null
+                )
             } else {
                 state
             }
         }
+        savedStateHandle[KEY_EDIT_POPUP_STATE] = null
     }
 
     companion object {
