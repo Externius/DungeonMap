@@ -1,16 +1,12 @@
 package externius.rdmg.activities
 
 import android.app.AlertDialog
-import android.app.Dialog
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.Window
 import android.widget.AdapterView
 import android.widget.Spinner
 import android.widget.Toast
@@ -19,10 +15,10 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -33,9 +29,9 @@ import externius.rdmg.database.DungeonEntity
 import externius.rdmg.database.DungeonSummary
 import externius.rdmg.databinding.ActivityMainBinding
 import externius.rdmg.helpers.ThemeHelper
+import externius.rdmg.ui.dialogs.ComposeDialogHandle
 import externius.rdmg.ui.dialogs.LoadDungeonsContent
-import externius.rdmg.ui.dialogs.initViewTreeOwners
-import externius.rdmg.ui.theme.DungeonMapTheme
+import externius.rdmg.ui.dialogs.showComposeDialog
 import externius.rdmg.viewmodels.MainViewModel
 import kotlinx.coroutines.launch
 
@@ -44,7 +40,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
-    private var loadDialog: Dialog? = null
+    private var composeDialogHandle: ComposeDialogHandle? = null
     private var currentThemeMode: Int = ThemeHelper.MODE_SYSTEM
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,42 +93,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getCorridorItemSelectedListener(): AdapterView.OnItemSelectedListener {
-        return object : AdapterView.OnItemSelectedListener {
+    private inline fun Spinner.onItemSelected(crossinline action: (position: Int) -> Unit) {
+        this.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
-                adapterView: AdapterView<*>?,
+                parent: AdapterView<*>?,
                 view: View?,
-                i: Int,
-                l: Long
+                position: Int,
+                id: Long
             ) {
-                if (binding.contentMain.corridors.selectedItem.toString()
-                        .equals("no", ignoreCase = true)
-                ) {
-                    binding.contentMain.traps.isEnabled = false
-                    binding.contentMain.roomDensity.isEnabled = false
-                    binding.contentMain.deadEnd.isEnabled = false
-                    binding.contentMain.roamingMonsters.isEnabled = false
-                } else {
-                    binding.contentMain.traps.isEnabled = true
-                    binding.contentMain.roomDensity.isEnabled = true
-                    binding.contentMain.deadEnd.isEnabled = true
-                    checkMonsterType()
-                }
+                action(position)
             }
 
-            override fun onNothingSelected(adapterView: AdapterView<*>?) {}
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
     }
 
     private fun addListeners() {
-        binding.contentMain.corridors.onItemSelectedListener = getCorridorItemSelectedListener()
-        binding.contentMain.monsterType.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
+        binding.contentMain.corridors.onItemSelected {
+            if (binding.contentMain.corridors.selectedItem.toString()
+                    .equals("no", ignoreCase = true)
+            ) {
+                binding.contentMain.traps.isEnabled = false
+                binding.contentMain.roomDensity.isEnabled = false
+                binding.contentMain.deadEnd.isEnabled = false
+                binding.contentMain.roamingMonsters.isEnabled = false
+            } else {
+                binding.contentMain.traps.isEnabled = true
+                binding.contentMain.roomDensity.isEnabled = true
+                binding.contentMain.deadEnd.isEnabled = true
                 checkMonsterType()
             }
-        })
+        }
+
+        binding.contentMain.monsterType.doAfterTextChanged {
+            checkMonsterType()
+        }
+
         binding.contentMain.generateButton.setOnClickListener { generateDungeon() }
         binding.contentMain.loadButton.setOnClickListener { showLoadDialog() }
     }
@@ -159,37 +155,29 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        loadDialog?.dismiss()
-        binding.contentMain.monsterType.dialog?.dismiss()
+        dismissLoadDialog()
+        binding.contentMain.monsterType.dismissDialog()
+    }
+
+    private fun dismissLoadDialog() {
+        composeDialogHandle?.dismiss()
+        composeDialogHandle = null
     }
 
     private fun showLoadDialog() {
-        val dlg = Dialog(this, R.style.Dialog)
-        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        loadDialog = dlg
-        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-
-        val composeView = ComposeView(this).apply {
-            initViewTreeOwners()
-            setContent {
-                val summaries by viewModel.dungeonSummaries.collectAsState(initial = emptyList())
-                DungeonMapTheme {
-                    LoadDungeonsContent(
-                        summaries = summaries,
-                        onDismiss = { dlg.dismiss() },
-                        onDeleteAll = { deleteAllData(summaries) },
-                        onItemClick = { summary -> getSelectedDungeon(summary.id) },
-                        onItemLongClick = { summary -> deleteSingleDungeon(summary.id) }
-                    )
-                }
-            }
+        dismissLoadDialog()
+        composeDialogHandle = showComposeDialog(
+            onDismissRequest = { dismissLoadDialog() }
+        ) {
+            val summaries by viewModel.dungeonSummaries.collectAsState(initial = emptyList())
+            LoadDungeonsContent(
+                summaries = summaries,
+                onDismiss = { dismissLoadDialog() },
+                onDeleteAll = { deleteAllData(summaries) },
+                onItemClick = { (id) -> getSelectedDungeon(id) },
+                onItemLongClick = { (id) -> deleteSingleDungeon(id) },
+            )
         }
-
-        dlg.setContentView(composeView)
-        dlg.setOnDismissListener {
-            loadDialog = null
-        }
-        dlg.show()
     }
 
     private fun deleteAllData(summaries: List<DungeonSummary>) {
@@ -253,7 +241,7 @@ class MainActivity : AppCompatActivity() {
         }
         setSpinnersFromEntity(dungeon)
         startActivity(intent)
-        loadDialog?.dismiss()
+        dismissLoadDialog()
     }
 
     private fun setSpinnersFromEntity(dungeon: DungeonEntity) {

@@ -450,7 +450,7 @@ fun RoomDetailsContent(
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                         Text(
-                            text = monstersText.removePrefix("Monsters: "),
+                            text = monstersText.stripMonsterPrefix(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -475,7 +475,7 @@ fun RoomDetailsContent(
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                         Text(
-                            text = treasuresText.removePrefix("Treasures: "),
+                            text = treasuresText.stripTreasurePrefix(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

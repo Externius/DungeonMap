@@ -28,6 +28,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -276,6 +277,68 @@ class DungeonViewModelTest {
             R.string.dungeon_generation_error,
             (event as DungeonUiEvent.ShowToastRes).messageResId
         )
+    }
+
+    @Test
+    fun testUpdateRoomDescriptionAtUpdatesStateAndClearsEditPopupState() = runTest {
+        val initialRoom = RoomDescription("Room 1", "Treasures: Gold", "Monsters: Orc", "Doors: N")
+        viewModel.loadedRoomDescription = listOf(initialRoom)
+        viewModel.editPopupState =
+            EditPopupState(index = 0, texture = Textures.ROOM, monsterText = "Orc")
+
+        val updatedRoom =
+            RoomDescription("Room 1", "Treasures: Gold", "Monsters: 5x Goblins", "Doors: N")
+        viewModel.updateRoomDescriptionAt(0, updatedRoom)
+
+        val state = viewModel.uiState.value
+        assertEquals(updatedRoom, state.loadedRoomDescription?.get(0))
+        assertNull(state.editPopupState)
+        assertNull(viewModel.editPopupState)
+    }
+
+    @Test
+    fun testUpdateTrapDescriptionAtUpdatesStateAndClearsEditPopupState() = runTest {
+        val initialTrap = TrapDescription("Trap #1", "Spike pit")
+        viewModel.loadedTrapDescription = listOf(initialTrap)
+        viewModel.editPopupState =
+            EditPopupState(index = 0, texture = Textures.TRAP, descriptionText = "Spike pit")
+
+        val updatedTrap = TrapDescription("Trap #1", "Poison dart trap")
+        viewModel.updateTrapDescriptionAt(0, updatedTrap)
+
+        val state = viewModel.uiState.value
+        assertEquals(updatedTrap, state.loadedTrapDescription?.get(0))
+        assertNull(state.editPopupState)
+        assertNull(viewModel.editPopupState)
+    }
+
+    @Test
+    fun testUpdateRoamingMonsterDescriptionAtUpdatesStateAndClearsEditPopupState() = runTest {
+        val initialMonster = RoamingMonsterDescription("Monster #1", "1x Bugbear")
+        viewModel.loadedRoamingMonsterDescription = listOf(initialMonster)
+        viewModel.editPopupState = EditPopupState(
+            index = 0,
+            texture = Textures.ROAMING_MONSTER,
+            descriptionText = "1x Bugbear"
+        )
+
+        val updatedMonster = RoamingMonsterDescription("Monster #1", "2x Minotaurs")
+        viewModel.updateRoamingMonsterDescriptionAt(0, updatedMonster)
+
+        val state = viewModel.uiState.value
+        assertEquals(updatedMonster, state.loadedRoamingMonsterDescription?.get(0))
+        assertNull(state.editPopupState)
+        assertNull(viewModel.editPopupState)
+    }
+
+    @Test
+    fun testInitDungeon_setsThemeInDungeonConfig() = runTest {
+        val bundle = Bundle().apply {
+            putString("THEME", "Light")
+        }
+        viewModel.initDungeon(bundle, null, null, 100)
+        val state = viewModel.uiState.value
+        assertEquals("light", state.dungeonConfig.theme)
     }
 
     private fun createTestEntity(

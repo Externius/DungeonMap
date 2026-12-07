@@ -1,16 +1,14 @@
 package externius.rdmg.helpers
 
-import android.app.Dialog
 import android.content.Context
 import android.database.DataSetObserver
 import android.util.AttributeSet
 import android.widget.ArrayAdapter
 import androidx.appcompat.widget.AppCompatTextView
-import androidx.compose.ui.platform.ComposeView
 import externius.rdmg.R
+import externius.rdmg.ui.dialogs.ComposeDialogHandle
 import externius.rdmg.ui.dialogs.MonsterTypeContent
-import externius.rdmg.ui.dialogs.initViewTreeOwners
-import externius.rdmg.ui.theme.DungeonMapTheme
+import externius.rdmg.ui.dialogs.showComposeDialog
 
 class MultiSelectMonster @JvmOverloads constructor(
     context: Context,
@@ -27,42 +25,49 @@ class MultiSelectMonster @JvmOverloads constructor(
     private val monsterTypeList: List<String> =
         context.resources.getStringArray(R.array.monster_type_array).toList()
 
-    var dialog: Dialog? = null
-        private set
+    private var composeDialogHandle: ComposeDialogHandle? = null
+
+    fun dismissDialog() {
+        composeDialogHandle?.dismiss()
+        composeDialogHandle = null
+    }
 
     private val dataSetObserver = object : DataSetObserver() {
         override fun onChanged() {
-            selectAll(true)
+            setAllText(allText ?: ANY)
         }
     }
 
     private val onClickListener = OnClickListener {
         if (mAdapter == null) return@OnClickListener
         saveSelection()
-        val composeView = ComposeView(getContext()).apply {
-            initViewTreeOwners()
-            setContent {
-                DungeonMapTheme {
-                    MonsterTypeContent(
-                        monsterTypeList = monsterTypeList,
-                        initialSelection = mSelected,
-                        onDismiss = {
-                            restoreSelection()
-                            dialog?.dismiss()
-                        },
-                        onConfirm = { newSelection ->
-                            System.arraycopy(newSelection, 0, mSelected, 0, newSelection.size)
-                            refreshSpinnerText()
-                            dialog?.dismiss()
-                        }
-                    )
+        dismissDialog()
+        var isConfirmed = false
+        composeDialogHandle = showComposeDialog(
+            onDismissRequest = {
+                if (!isConfirmed) {
+                    restoreSelection()
                 }
+                dismissDialog()
             }
-        }
-        dialog = Dialog(getContext(), R.style.Dialog).apply {
-            window?.setBackgroundDrawableResource(android.R.color.transparent)
-            setContentView(composeView)
-            show()
+        ) {
+            MonsterTypeContent(
+                monsterTypeList = monsterTypeList,
+                initialSelection = mSelected,
+                onDismiss = {
+                    if (!isConfirmed) {
+                        restoreSelection()
+                    }
+                    dismissDialog()
+                },
+                onConfirm = { newSelection ->
+                    isConfirmed = true
+                    System.arraycopy(newSelection, 0, mSelected, 0, newSelection.size)
+                    mOldSelection = mSelected.copyOf()
+                    refreshSpinnerText()
+                    dismissDialog()
+                }
+            )
         }
     }
 
@@ -139,29 +144,43 @@ class MultiSelectMonster @JvmOverloads constructor(
     }
 
     fun setAllText(text: String) {
-        var textVar = text
-        this.allText = textVar
-        when (textVar) {
-            ANY -> selectAll(true)
-            NONE -> selectAll(false)
+        val trimmedText = text.trim()
+        when {
+            trimmedText.equals(ANY, ignoreCase = true) -> {
+                selectAll(true)
+                allText = ANY
+                addText(ANY)
+            }
+
+            trimmedText.equals(NONE, ignoreCase = true) -> {
+                selectAll(false)
+                allText = NONE
+                addText(NONE)
+            }
+
             else -> {
-                textVar = textVar.replace(" ", "")
-                val array = textVar.trim().split(",")
+                val cleanedText = trimmedText.replace(" ", "")
+                val array = cleanedText.split(",")
                 val adapter = mAdapter
                 if (array.isNotEmpty() && adapter != null) {
                     mSelected = BooleanArray(adapter.count)
                     for (i in mSelected.indices) {
+                        val monsterTypeInList = monsterTypeList.getOrNull(i) ?: ""
                         for (monster in array) {
-                            if (monsterTypeList[i].contains(monster)) {
+                            if (monster.isNotBlank() && monsterTypeInList.contains(
+                                    monster,
+                                    ignoreCase = true
+                                )
+                            ) {
                                 mSelected[i] = true
                                 break
                             }
                         }
                     }
                 }
+                refreshSpinnerText()
             }
         }
-        addText(textVar)
     }
 
     private fun addText(text: String) {

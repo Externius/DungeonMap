@@ -1,7 +1,6 @@
 package externius.rdmg.helpers
 
 import android.content.Context
-import android.widget.Button
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
@@ -10,7 +9,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import externius.rdmg.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -67,9 +65,4 @@ object ThemeHelper {
             }
         }
     }
-}
-
-fun Button.applyPrimaryStyle() {
-    setBackgroundColor(context.getColor(R.color.primaryAccent))
-    setTextColor(context.getColor(R.color.buttonTextColor))
 }
