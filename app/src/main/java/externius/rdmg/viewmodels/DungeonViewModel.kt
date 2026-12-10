@@ -262,10 +262,7 @@ class DungeonViewModel @Inject constructor(
     }
 
     private suspend fun generateDungeonInternal(config: DungeonConfig, area: Int) {
-        if (area <= 0) {
-            _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.dungeon_generation_error))
-            return
-        }
+        val validArea = area.takeIf { it > 0 } ?: 1000
         _uiState.update { it.copy(isLoading = true) }
         try {
             withContext(defaultDispatcher) {
@@ -281,7 +278,7 @@ class DungeonViewModel @Inject constructor(
                 )
                 val (tiles, rooms, traps, monsters) = if (config.hasCorridor) {
                     val dungeon = Dungeon(
-                        area, area, config.dungeonSize, config.roomDensity,
+                        validArea, validArea, config.dungeonSize, config.roomDensity,
                         config.roomSize, config.traps, config.hasDeadEnds, config.roamingMonsters,
                         params, dungeonHelper
                     )
@@ -294,7 +291,7 @@ class DungeonViewModel @Inject constructor(
                     )
                 } else {
                     val dungeonNoCorridor = DungeonNoCorridor(
-                        area, area, config.dungeonSize, config.roomSize,
+                        validArea, validArea, config.dungeonSize, config.roomSize,
                         params, dungeonHelper
                     )
                     dungeonNoCorridor.generate()

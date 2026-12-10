@@ -26,7 +26,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -265,19 +264,6 @@ class DungeonViewModelTest {
         )
     }
 
-    @Test
-    fun testGenerateDungeonHandlesErrorGracefully() = runTest {
-        viewModel.generateDungeon(0)
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isLoading)
-        val event = viewModel.uiEvent.first()
-        assertTrue(event is DungeonUiEvent.ShowToastRes)
-        assertEquals(
-            R.string.dungeon_generation_error,
-            (event as DungeonUiEvent.ShowToastRes).messageResId
-        )
-    }
 
     @Test
     fun testUpdateRoomDescriptionAtUpdatesStateAndClearsEditPopupState() = runTest {

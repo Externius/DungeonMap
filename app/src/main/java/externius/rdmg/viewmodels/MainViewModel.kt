@@ -6,16 +6,32 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.database.DungeonSummary
+import externius.rdmg.ui.screens.MainFormState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.DungeonSize
+import externius.rdmg.models.enums.ItemRarity
+import externius.rdmg.models.enums.RoamingMonsterFrequency
+import externius.rdmg.models.enums.RoomDensity
+import externius.rdmg.models.enums.RoomSize
+import externius.rdmg.models.enums.TrapFrequency
+import externius.rdmg.models.enums.TreasureValue
+
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    private val dungeonDao: DungeonDao
+    private val dungeonDao: DungeonDao,
 ) : ViewModel() {
+
+    private val _formState = MutableStateFlow(MainFormState())
+    val formState: StateFlow<MainFormState> = _formState.asStateFlow()
 
     val dungeonSummaries: StateFlow<List<DungeonSummary>> = dungeonDao.getDungeonSummariesFlow()
         .stateIn(
@@ -23,6 +39,34 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList(),
         )
+
+    fun updateFormState(state: MainFormState) {
+        _formState.value = state
+    }
+
+    fun updateFormState(update: (MainFormState) -> MainFormState) {
+        _formState.update(update)
+    }
+
+    fun setFromEntity(dungeon: DungeonEntity) {
+        _formState.update { current ->
+            current.copy(
+                dungeonDifficulty = dungeon.dungeonDifficulty?.let { DungeonDifficulty.fromString(it) } ?: current.dungeonDifficulty,
+                partyLevel = dungeon.partyLevel ?: current.partyLevel,
+                partySize = dungeon.partySize ?: current.partySize,
+                treasureValue = dungeon.treasureValue?.let { TreasureValue.fromString(it) } ?: current.treasureValue,
+                itemsRarity = dungeon.itemsRarity?.let { ItemRarity.fromString(it) } ?: current.itemsRarity,
+                dungeonSize = dungeon.dungeonSize?.let { DungeonSize.fromString(it) } ?: current.dungeonSize,
+                roomDensity = dungeon.roomDensity?.let { RoomDensity.fromString(it) } ?: current.roomDensity,
+                roomSize = dungeon.roomSize?.let { RoomSize.fromString(it) } ?: current.roomSize,
+                traps = dungeon.traps?.let { TrapFrequency.fromString(it) } ?: current.traps,
+                corridors = dungeon.corridors ?: current.corridors,
+                monsterType = dungeon.monsterType ?: current.monsterType,
+                deadEnds = dungeon.deadEnds ?: current.deadEnds,
+                roamingMonsters = dungeon.roamingMonsters?.let { RoamingMonsterFrequency.fromString(it) } ?: current.roamingMonsters,
+            )
+        }
+    }
 
     fun deleteDungeon(id: Long) {
         viewModelScope.launch {

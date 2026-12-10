@@ -1,0 +1,470 @@
+package externius.rdmg.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import externius.rdmg.R
+import externius.rdmg.models.DescriptionItem
+import externius.rdmg.models.enums.Textures
+import externius.rdmg.ui.theme.buttonTextColor
+import externius.rdmg.ui.theme.primaryAccent
+import externius.rdmg.ui.theme.primaryDivider
+import externius.rdmg.ui.theme.striped
+import externius.rdmg.viewmodels.DungeonUiState
+import externius.rdmg.views.DungeonMapView
+import externius.rdmg.views.DungeonMapViewCanvas
+
+@Composable
+fun DungeonScreen(
+    uiState: DungeonUiState,
+    dungeonMapView: DungeonMapView,
+    loadingText: String,
+    onBackClick: () -> Unit,
+    onSaveClick: () -> Unit,
+    onGenerateClick: () -> Unit,
+    onExportClick: () -> Unit,
+    onItemClick: (Int, Textures) -> Unit,
+    onItemLongClick: (Int, Textures) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(
+        modifier = modifier.semantics { testTagsAsResourceId = true },
+        topBar = {
+            TopAppBar(
+                title = { Text(text = stringResource(R.string.app_name)) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            )
+        }
+    ) { innerPadding ->
+        if (uiState.loadedDungeon == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.generating_screen),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Text(
+                    text = loadingText,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        } else {
+            val descriptionItems = remember(
+                uiState.loadedRoomDescription,
+                uiState.loadedTrapDescription,
+                uiState.loadedRoamingMonsterDescription
+            ) {
+                buildList {
+                    uiState.loadedRoomDescription?.forEachIndexed { index, room ->
+                        add(DescriptionItem.Room(index, room))
+                    }
+                    uiState.loadedTrapDescription?.forEachIndexed { index, trap ->
+                        add(DescriptionItem.Trap(index, trap))
+                    }
+                    uiState.loadedRoamingMonsterDescription?.forEachIndexed { index, monster ->
+                        add(DescriptionItem.Monster(index, monster))
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    DungeonMapViewCanvas(
+                        dungeonMapView = dungeonMapView,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dungeonMap_view")
+                    )
+                }
+
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryDivider,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Button(
+                                onClick = onSaveClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("dungeon_activity_save_button"),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryAccent,
+                                    contentColor = MaterialTheme.colorScheme.buttonTextColor
+                                ),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.save_button_text),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Button(
+                                onClick = onGenerateClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("dungeon_activity_generate_button"),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryAccent,
+                                    contentColor = MaterialTheme.colorScheme.buttonTextColor
+                                ),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.generate_button_text),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Button(
+                                onClick = onExportClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("dungeon_activity_export_button"),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryAccent,
+                                    contentColor = MaterialTheme.colorScheme.buttonTextColor
+                                ),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.export_button_text),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                itemsIndexed(descriptionItems) { _, item ->
+                    when (item) {
+                        is DescriptionItem.Room -> {
+                            RoomCardItem(
+                                room = item.room,
+                                onClick = { onItemClick(item.index, Textures.ROOM) },
+                                onLongClick = { onItemLongClick(item.index, Textures.ROOM) }
+                            )
+                        }
+
+                        is DescriptionItem.Trap -> {
+                            DescriptionCardItem(
+                                title = item.trap.name ?: "",
+                                description = item.trap.description?.replace("\n", ""),
+                                onClick = { onItemClick(item.index, Textures.TRAP) },
+                                onLongClick = { onItemLongClick(item.index, Textures.TRAP) }
+                            )
+                        }
+
+                        is DescriptionItem.Monster -> {
+                            DescriptionCardItem(
+                                title = item.monster.name ?: "",
+                                description = item.monster.description,
+                                onClick = { onItemClick(item.index, Textures.ROAMING_MONSTER) },
+                                onLongClick = {
+                                    onItemLongClick(
+                                        item.index,
+                                        Textures.ROAMING_MONSTER
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RoomCardItem(
+    room: externius.rdmg.models.RoomDescription,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Edit") {
+                        onLongClick()
+                        true
+                    }
+                )
+            },
+        shape = RoundedCornerShape(8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.striped)
+                    .padding(8.dp)
+            ) {
+                Text(
+                    text = room.name ?: "",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("text_room_name")
+                )
+            }
+
+            room.monster?.takeIf { it.isNotBlank() }?.let { rawMonster ->
+                Text(
+                    text = formatHtmlText(rawMonster),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .testTag("text_room_monster")
+                )
+            }
+
+            room.treasure?.takeIf { it.isNotBlank() }?.let { rawTreasure ->
+                Text(
+                    text = formatHtmlText(rawTreasure),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .testTag("text_room_treasure")
+                )
+            }
+
+            room.doors?.takeIf { it.isNotBlank() }?.let { rawDoors ->
+                Text(
+                    text = formatHtmlText(rawDoors),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .testTag("text_room_doors")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun DescriptionCardItem(
+    title: String,
+    description: String?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Edit") {
+                        onLongClick()
+                        true
+                    }
+                )
+            },
+        shape = RoundedCornerShape(8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.striped)
+                    .padding(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("text_card_title")
+                )
+            }
+
+            description?.takeIf { it.isNotBlank() }?.let { desc ->
+                Text(
+                    text = desc,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("text_card_description")
+                )
+            }
+        }
+    }
+}
+
+private fun formatHtmlText(rawText: String): AnnotatedString {
+    val lines = rawText.replace(",\n", "").split("\n")
+    val formattedHtml = lines
+        .asSequence()
+        .filter { it.isNotBlank() }
+        .joinToString("<br/>") { line ->
+            if (!line.contains("<b>")) {
+                val colonIndex = line.indexOf(':')
+                if (colonIndex != -1) {
+                    "<b>" + line.substring(0, colonIndex).uppercase() + ":</b>" + line.substring(
+                        colonIndex + 1
+                    )
+                } else {
+                    line
+                }
+            } else {
+                line
+            }
+        }
+    return AnnotatedString.fromHtml(formattedHtml)
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DungeonScreenPreview() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val mapView = remember { DungeonMapView(context) }
+    DungeonScreen(
+        uiState = DungeonUiState(),
+        dungeonMapView = mapView,
+        loadingText = "Loading...",
+        onBackClick = {},
+        onSaveClick = {},
+        onGenerateClick = {},
+        onExportClick = {},
+        onItemClick = { _, _ -> },
+        onItemLongClick = { _, _ -> }
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DungeonScreenLoadedPreview() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val mapView = remember { DungeonMapView(context) }
+    val dummyTile = externius.rdmg.models.DungeonTile()
+    val state = DungeonUiState(
+        isLoading = false,
+        loadedDungeon = listOf(listOf(dummyTile, dummyTile), listOf(dummyTile, dummyTile)),
+        loadedRoomDescription = listOf(
+            externius.rdmg.models.RoomDescription(
+                name = "Room #1",
+                treasure = "100 GP",
+                monster = "2 Goblins",
+                doors = "North: Wooden door"
+            )
+        ),
+        loadedTrapDescription = listOf(
+            externius.rdmg.models.TrapDescription("Trap #1", "Poison dart trap")
+        )
+    )
+    DungeonScreen(
+        uiState = state,
+        dungeonMapView = mapView,
+        loadingText = "",
+        onBackClick = {},
+        onSaveClick = {},
+        onGenerateClick = {},
+        onExportClick = {},
+        onItemClick = { _, _ -> },
+        onItemLongClick = { _, _ -> }
+    )
+}

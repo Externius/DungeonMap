@@ -18,14 +18,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import externius.rdmg.ui.theme.buttonTextColor
+import externius.rdmg.ui.theme.primaryAccent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -187,7 +191,12 @@ fun MonsterTypeContent(
                     ) {
                         Checkbox(
                             checked = selectedState.getOrElse(index) { false },
-                            onCheckedChange = null
+                            onCheckedChange = null,
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = MaterialTheme.colorScheme.primaryAccent,
+                                uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                checkmarkColor = MaterialTheme.colorScheme.buttonTextColor
+                            )
                         )
                         Text(
                             text = type,
@@ -232,7 +241,11 @@ fun MonsterTypeContent(
                     onClick = {
                         onConfirm(BooleanArray(selectedState.size) { i -> selectedState[i] })
                     },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryAccent,
+                        contentColor = MaterialTheme.colorScheme.buttonTextColor
+                    )
                 ) {
                     Text(
                         text = stringResource(R.string.ok_button_text),
@@ -439,20 +452,20 @@ fun RoomDetailsContent(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = stringResource(R.string.editMonsters),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                         Text(
                             text = monstersText.stripMonsterPrefix(),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -464,20 +477,20 @@ fun RoomDetailsContent(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = stringResource(R.string.editTreasures),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                         Text(
                             text = treasuresText.stripTreasurePrefix(),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -489,20 +502,20 @@ fun RoomDetailsContent(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = "Doors",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
                         Text(
                             text = doorsText,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -514,7 +527,7 @@ fun RoomDetailsContent(
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         if (!sectionLabel.isNullOrBlank()) {
@@ -522,14 +535,14 @@ fun RoomDetailsContent(
                                 text = sectionLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
                         Text(
                             text = detailsText,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -548,5 +561,46 @@ fun RoomDetailsContent(
                 )
             }
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun RoomDetailsContentDarkPreview() {
+    externius.rdmg.ui.theme.DungeonMapTheme(darkTheme = true) {
+        RoomDetailsContent(
+            title = "Room #1",
+            detailsText = null,
+            monstersText = "Monsters: 3x Noble (CR: 1/8) 75 XP",
+            treasuresText = "Treasures: Disguise kit, Dungeoneer's Pack, Chest, 90 gp",
+            doorsText = "East Entry #1: Iron Locked Door\nWest Entry #1: Stone Open Door",
+            onDismiss = {}
+        )
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun MonsterTypeContentDarkPreview() {
+    externius.rdmg.ui.theme.DungeonMapTheme(darkTheme = true) {
+        MonsterTypeContent(
+            monsterTypeList = listOf("Aberration", "Beast", "Celestial", "Construct", "Dragon"),
+            initialSelection = booleanArrayOf(true, false, true, false, false),
+            onDismiss = {},
+            onConfirm = {}
+        )
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun MonsterTypeContentLightPreview() {
+    externius.rdmg.ui.theme.DungeonMapTheme(darkTheme = false) {
+        MonsterTypeContent(
+            monsterTypeList = listOf("Aberration", "Beast", "Celestial", "Construct", "Dragon"),
+            initialSelection = booleanArrayOf(true, false, true, false, false),
+            onDismiss = {},
+            onConfirm = {}
+        )
     }
 }
