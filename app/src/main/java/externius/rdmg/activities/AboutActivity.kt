@@ -1,17 +1,23 @@
 package externius.rdmg.activities
 
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
-import externius.rdmg.R
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import externius.rdmg.ui.screens.AboutScreen
+import externius.rdmg.ui.theme.DungeonMapTheme
 
-class AboutActivity : AppCompatActivity() {
+class AboutActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_about)
-        val toolbar: Toolbar = findViewById(R.id.toolbar)
-        setSupportActionBar(toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        setContent {
+            DungeonMapTheme {
+                AboutScreen(
+                    onBackClick = { finish() },
+                )
+            }
+        }
     }
 }

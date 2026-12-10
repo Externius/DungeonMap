@@ -46,9 +46,10 @@ fun Activity.showComposeDialog(
     content: @Composable () -> Unit,
 ): ComposeDialogHandle {
     var handle: ComposeDialogHandle? = null
+    val composeView = ComposeView(this@showComposeDialog)
     val dialog = android.app.Dialog(this, externius.rdmg.R.style.Dialog).apply {
         window?.setBackgroundDrawableResource(android.R.color.transparent)
-        val composeView = ComposeView(this@showComposeDialog).apply {
+        composeView.apply {
             initViewTreeOwners()
             setContent {
                 DungeonMapTheme {
@@ -58,6 +59,7 @@ fun Activity.showComposeDialog(
         }
         setContentView(composeView)
         setOnDismissListener {
+            composeView.disposeComposition()
             handle?.dismiss()
             onDismissRequest()
         }

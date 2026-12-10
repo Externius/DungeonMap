@@ -1,167 +1,180 @@
 package externius.rdmg
 
-import androidx.test.espresso.Espresso.onData
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.scrollTo
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import externius.rdmg.activities.MainActivity
-import org.hamcrest.core.IsAnything.anything
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.DungeonSize
+import externius.rdmg.models.enums.ItemRarity
+import externius.rdmg.models.enums.RoomSize
+import externius.rdmg.models.enums.TreasureValue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestRule
-import org.junit.rules.TestWatcher
-import org.junit.runner.Description
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DungeonWithoutCorridorsTest {
 
     @get:Rule
-    val mainActivityTestRule = ActivityScenarioRule(MainActivity::class.java)
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
 
-    @get:Rule
-    val watcher: TestRule = object : TestWatcher() {
-        override fun failed(e: Throwable?, description: Description) {
-            MainActivityTest.takeScreenshot(description)
+    private fun selectOption(tag: String, option: Enum<*>) {
+        val optionText = if (option == ItemRarity.VeryRare) "Very Rare" else option.name
+        selectOption(tag, optionText)
+    }
+
+    private fun selectOption(tag: String, optionText: String) {
+        composeTestRule.onNodeWithTag(tag).performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule
+                .onAllNodesWithTag("menu_item_${tag}_$optionText")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
+        composeTestRule.onNodeWithTag("menu_item_${tag}_$optionText").performClick()
+    }
+
+    private fun setCorridors() {
+        selectOption("corridors", "No")
+    }
+
+    private fun generateDungeon() {
+        composeTestRule.onNodeWithTag("generate_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            composeTestRule
+                .onAllNodesWithTag("dungeon_activity_save_button")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+    }
+
+    private fun checkDungeonUI() {
+        composeTestRule.onNodeWithTag("dungeon_activity_save_button").assertExists()
+        composeTestRule.onNodeWithTag("dungeon_activity_generate_button").assertExists()
+        composeTestRule.onNodeWithTag("dungeon_activity_export_button").assertExists()
+
+        composeTestRule.runOnUiThread {
+            composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
     }
 
     @Test
     fun testDefault() {
         setCorridors()
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testDefault")
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testMediumSize() {
         setCorridors()
-        onView(withId(R.id.dungeon_size)).perform(scrollTo(), click())
-        onData(anything()).atPosition(1).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testMediumSize")
+        selectOption("dungeon_size", DungeonSize.Medium)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testLargeSize() {
         setCorridors()
-        onView(withId(R.id.dungeon_size)).perform(scrollTo(), click())
-        onData(anything()).atPosition(2).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testLargeSize")
+        selectOption("dungeon_size", DungeonSize.Large)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testEasyDifficulty() {
         setCorridors()
-        onView(withId(R.id.dungeon_difficulty)).perform(scrollTo(), click())
-        onData(anything()).atPosition(0).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testEasyDifficulty")
+        selectOption("dungeon_difficulty", DungeonDifficulty.Easy)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testHardDifficulty() {
         setCorridors()
-        onView(withId(R.id.dungeon_difficulty)).perform(scrollTo(), click())
-        onData(anything()).atPosition(2).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testHardDifficulty")
+        selectOption("dungeon_difficulty", DungeonDifficulty.Hard)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testDeadlyDifficulty() {
         setCorridors()
-        onView(withId(R.id.dungeon_difficulty)).perform(scrollTo(), click())
-        onData(anything()).atPosition(3).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testDeadlyDifficulty")
+        selectOption("dungeon_difficulty", DungeonDifficulty.Deadly)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testPartyLevel() {
         setCorridors()
-        onView(withId(R.id.party_level)).perform(scrollTo(), click())
-        onData(anything()).atPosition(3).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testPartyLevel")
+        selectOption("party_level", "4")
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testPartySize() {
         setCorridors()
-        onView(withId(R.id.party_size)).perform(scrollTo(), click())
-        onData(anything()).atPosition(2).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testPartySize")
+        selectOption("party_size", "3")
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testTreasureValue() {
         setCorridors()
-        onView(withId(R.id.treasure_value)).perform(scrollTo(), click())
-        onData(anything()).atPosition(2).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testTreasureValue")
+        selectOption("treasure_value", TreasureValue.High)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testItemsMaxRarity() {
         setCorridors()
-        onView(withId(R.id.items_rarity)).perform(scrollTo(), click())
-        onData(anything()).atPosition(2).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testItemsMaxRarity")
+        selectOption("items_rarity", ItemRarity.Legendary)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testRoomSizeMedium() {
         setCorridors()
-        onView(withId(R.id.room_size)).perform(scrollTo(), click())
-        onData(anything()).atPosition(1).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testRoomSizeMedium")
+        selectOption("room_size", RoomSize.Medium)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testRoomSizeLarge() {
         setCorridors()
-        onView(withId(R.id.room_size)).perform(scrollTo(), click())
-        onData(anything()).atPosition(2).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testRoomSizeLarge")
+        selectOption("room_size", RoomSize.Large)
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testMonsterType() {
         setCorridors()
-        onView(withId(R.id.monster_type)).perform(scrollTo(), click())
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        device.wait(Until.findObject(By.text("Beast")), 3000)?.click()
-        device.wait(Until.findObject(By.text("OK")), 3000)?.click()
-        device.waitForIdle()
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testMonsterType")
+        composeTestRule.onNodeWithTag("monster_type").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Beast").performClick()
+        composeTestRule.onNodeWithText("OK").performClick()
+        generateDungeon()
+        checkDungeonUI()
     }
 
     @Test
     fun testTheme() {
         setCorridors()
-        onView(withId(R.id.theme)).perform(scrollTo(), click())
-        onData(anything()).atPosition(2).perform(click())
-        MainActivityTest.generateDungeon()
-        MainActivityTest.checkDungeonUI(this.javaClass.name, "testTheme")
-    }
-
-    private fun setCorridors() {
-        onView(withId(R.id.corridors)).perform(scrollTo(), click())
-        onData(anything()).atPosition(1).perform(click())
+        selectOption("theme", "Minimal")
+        generateDungeon()
+        checkDungeonUI()
     }
 }
