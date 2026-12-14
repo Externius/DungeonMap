@@ -7,9 +7,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +29,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.abs
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.graphics.withRotation
@@ -82,7 +87,7 @@ class DungeonMapView(val context: Context) {
     }
 
     fun onSizeChanged(w: Int, h: Int) {
-        if (w > 0 && h > 0) {
+        if ((w > 0) && (h > 0)) {
             dungeonWidth = w
             dungeonHeight = h
             dungeonTiles?.let { tiles ->
@@ -108,7 +113,7 @@ class DungeonMapView(val context: Context) {
     fun updateDescriptions(
         roomDescription: List<RoomDescription>,
         trapDescription: List<TrapDescription>,
-        roamingMonsterDescription: List<RoamingMonsterDescription>
+        roamingMonsterDescription: List<RoamingMonsterDescription>,
     ) {
         this.roomDescription = roomDescription
         this.trapDescription = trapDescription
@@ -382,7 +387,8 @@ fun DungeonMapViewCanvas(
 ) {
     var scale by remember(dungeonMapView) { mutableFloatStateOf(dungeonMapView.scale) }
     var offset by remember(dungeonMapView) { mutableStateOf(dungeonMapView.offset) }
-    val transformState = rememberTransformableState { _, zoomChange, panChange, _ ->
+
+    fun updateTransform(zoomChange: Float, panChange: Offset) {
         val newScale = (scale * zoomChange).coerceIn(1f, 5f)
         val w = dungeonMapView.dungeonWidth.toFloat().takeIf { it > 0f } ?: 1000f
         val h = dungeonMapView.dungeonHeight.toFloat().takeIf { it > 0f } ?: 1000f
@@ -395,6 +401,7 @@ fun DungeonMapViewCanvas(
         dungeonMapView.scale = scale
         dungeonMapView.offset = offset
     }
+
     var renderState by remember { mutableIntStateOf(0) }
 
     DisposableEffect(dungeonMapView) {
@@ -420,16 +427,89 @@ fun DungeonMapViewCanvas(
                     dungeonMapView.onSizeChanged(size.width, size.height)
                 }
             }
-            .transformable(state = transformState)
             .pointerInput(dungeonMapView) {
-                detectTapGestures(
-                    onTap = { tapOffset ->
-                        dungeonMapView.onTileTap?.invoke(tapOffset.x, tapOffset.y, false)
-                    },
-                    onLongPress = { tapOffset ->
-                        dungeonMapView.onTileTap?.invoke(tapOffset.x, tapOffset.y, true)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var zoom = 1f
+                    var pan = Offset.Zero
+                    var pastTouchSlop = false
+                    val touchSlop = viewConfiguration.touchSlop
+                    var isTapCandidate = true
+                    var isCanceled = false
+                    val downPosition = down.position
+
+                    val longPressResult =
+                        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            var lastEvent: PointerEvent?
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                lastEvent = event
+                                if (event.changes.any { it.isConsumed }) {
+                                    isCanceled = true
+                                    break
+                                }
+                                if (!event.changes.any { it.pressed }) {
+                                    break
+                                }
+
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+                                val pointerCount = event.changes.size
+
+                                zoom *= zoomChange
+                                pan += panChange
+
+                                val centroidSize = event.calculateCentroidSize(useCurrent = false)
+                                val zoomMotion = abs(1f - zoom) * centroidSize
+                                val panMotion = pan.getDistance()
+
+                                if (zoomMotion > touchSlop || panMotion > touchSlop || pointerCount > 1) {
+                                    pastTouchSlop = true
+                                    isTapCandidate = false
+                                    return@withTimeoutOrNull event
+                                }
+                            }
+                            lastEvent
+                        }
+
+                    if (longPressResult == null) {
+                        if (!isCanceled && isTapCandidate && !pastTouchSlop) {
+                            dungeonMapView.onTileTap?.invoke(downPosition.x, downPosition.y, true)
+                        }
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.any { it.isConsumed }) break
+                            if (!event.changes.any { it.pressed }) break
+                        }
+                    } else {
+                        if (!isCanceled && isTapCandidate && !pastTouchSlop) {
+                            dungeonMapView.onTileTap?.invoke(downPosition.x, downPosition.y, false)
+                        } else if (!isCanceled && pastTouchSlop) {
+                            var currentEvent: PointerEvent = longPressResult
+                            while (currentEvent.changes.any { it.pressed }) {
+                                val zoomChange = currentEvent.calculateZoom()
+                                val panChange = currentEvent.calculatePan()
+                                val pointerCount = currentEvent.changes.size
+
+                                val isZooming = zoomChange != 1f || pointerCount > 1
+                                val isZoomedIn = scale > 1.01f
+
+                                if (isZooming || isZoomedIn) {
+                                    updateTransform(zoomChange, panChange)
+                                    currentEvent.changes.forEach {
+                                        if (it.positionChanged()) {
+                                            it.consume()
+                                        }
+                                    }
+                                }
+
+                                val nextEvent = awaitPointerEvent()
+                                if (nextEvent.changes.any { it.isConsumed }) break
+                                currentEvent = nextEvent
+                            }
+                        }
                     }
-                )
+                }
             }
     ) {
         Canvas(

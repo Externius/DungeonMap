@@ -109,6 +109,20 @@ class MainViewModelTest {
         assertTrue(summaries.isEmpty())
     }
 
+    @Test
+    fun testSetFromEntity_normalizesCorridorsDeadEndsAndMonsterType() = runTest {
+        val entity = createTestEntity("Dungeon Test").copy(
+            corridors = "YES",
+            deadEnds = "NO",
+            monsterType = "aberration, beast"
+        )
+        viewModel.setFromEntity(entity)
+        val formState = viewModel.formState.value
+        assertEquals("Yes", formState.corridors)
+        assertEquals("No", formState.deadEnds)
+        assertEquals("Aberration, Beast", formState.monsterType)
+    }
+
     private fun createTestEntity(
         name: String,
         loadedDungeon: List<List<DungeonTile>> = listOf(listOf(DungeonTile(name.hashCode(), 0)))

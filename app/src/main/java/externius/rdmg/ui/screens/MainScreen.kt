@@ -183,7 +183,8 @@ fun MainScreen(
                     IconButton(onClick = onThemeToggleClick) {
                         Icon(
                             painter = painterResource(themeIconRes),
-                            contentDescription = stringResource(R.string.select_theme)
+                            contentDescription = stringResource(R.string.select_theme),
+                            tint = MaterialTheme.colorScheme.onPrimary
                         )
                     }
                     IconButton(onClick = onAboutClick) {

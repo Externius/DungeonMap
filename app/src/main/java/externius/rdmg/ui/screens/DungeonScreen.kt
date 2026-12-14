@@ -5,14 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -69,7 +76,7 @@ fun DungeonScreen(
     onExportClick: () -> Unit,
     onItemClick: (Int, Textures) -> Unit,
     onItemLongClick: (Int, Textures) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier.semantics { testTagsAsResourceId = true },
@@ -81,13 +88,13 @@ fun DungeonScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onPrimary,
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
                 )
             )
         }
@@ -96,8 +103,7 @@ fun DungeonScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center
+                    .padding(innerPadding)
             ) {
                 Image(
                     painter = painterResource(R.drawable.generating_screen),
@@ -111,7 +117,9 @@ fun DungeonScreen(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 32.dp, start = 16.dp, end = 16.dp)
                 )
             }
         } else {
@@ -133,26 +141,18 @@ fun DungeonScreen(
                 }
             }
 
-            LazyColumn(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(innerPadding)
             ) {
-                item {
-                    DungeonMapViewCanvas(
-                        dungeonMapView = dungeonMapView,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("dungeonMap_view")
-                    )
-                }
+                val isLandscape = maxWidth > maxHeight
 
-                item {
+                val buttonsContent: @Composable () -> Unit = {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryDivider,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -217,38 +217,94 @@ fun DungeonScreen(
                     }
                 }
 
-                itemsIndexed(descriptionItems) { _, item ->
-                    when (item) {
-                        is DescriptionItem.Room -> {
-                            RoomCardItem(
-                                room = item.room,
-                                onClick = { onItemClick(item.index, Textures.ROOM) },
-                                onLongClick = { onItemLongClick(item.index, Textures.ROOM) }
+                val descriptionListContent: LazyListScope.() -> Unit = {
+                    itemsIndexed(descriptionItems) { _, item ->
+                        when (item) {
+                            is DescriptionItem.Room -> {
+                                RoomCardItem(
+                                    room = item.room,
+                                    onClick = { onItemClick(item.index, Textures.ROOM) },
+                                    onLongClick = { onItemLongClick(item.index, Textures.ROOM) }
+                                )
+                            }
+
+                            is DescriptionItem.Trap -> {
+                                DescriptionCardItem(
+                                    title = item.trap.name ?: "",
+                                    description = item.trap.description?.replace("\n", ""),
+                                    onClick = { onItemClick(item.index, Textures.TRAP) },
+                                    onLongClick = { onItemLongClick(item.index, Textures.TRAP) }
+                                )
+                            }
+
+                            is DescriptionItem.Monster -> {
+                                DescriptionCardItem(
+                                    title = item.monster.name ?: "",
+                                    description = item.monster.description,
+                                    onClick = { onItemClick(item.index, Textures.ROAMING_MONSTER) },
+                                    onLongClick = {
+                                        onItemLongClick(
+                                            item.index,
+                                            Textures.ROAMING_MONSTER
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isLandscape) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.5f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            DungeonMapViewCanvas(
+                                dungeonMapView = dungeonMapView,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .testTag("dungeonMap_view")
                             )
+                            buttonsContent()
                         }
 
-                        is DescriptionItem.Trap -> {
-                            DescriptionCardItem(
-                                title = item.trap.name ?: "",
-                                description = item.trap.description?.replace("\n", ""),
-                                onClick = { onItemClick(item.index, Textures.TRAP) },
-                                onLongClick = { onItemLongClick(item.index, Textures.TRAP) }
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(0.5f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            descriptionListContent()
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item {
+                            DungeonMapViewCanvas(
+                                dungeonMapView = dungeonMapView,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("dungeonMap_view")
                             )
                         }
-
-                        is DescriptionItem.Monster -> {
-                            DescriptionCardItem(
-                                title = item.monster.name ?: "",
-                                description = item.monster.description,
-                                onClick = { onItemClick(item.index, Textures.ROAMING_MONSTER) },
-                                onLongClick = {
-                                    onItemLongClick(
-                                        item.index,
-                                        Textures.ROAMING_MONSTER
-                                    )
-                                }
-                            )
+                        item {
+                            buttonsContent()
                         }
+                        descriptionListContent()
                     }
                 }
             }
