@@ -49,7 +49,6 @@ import externius.rdmg.views.DungeonMapView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Random
 import kotlin.math.min
 
 @AndroidEntryPoint
@@ -94,8 +93,10 @@ class DungeonActivity : ComponentActivity() {
             var jsonMonster: String?
             var jsonTreasure: String?
             withContext(Dispatchers.IO) {
-                jsonMonster = JsonResourceLoader.loadFromRawRes(this@DungeonActivity, R.raw.monsters)
-                jsonTreasure = JsonResourceLoader.loadFromRawRes(this@DungeonActivity, R.raw.treasures)
+                jsonMonster =
+                    JsonResourceLoader.loadFromRawRes(this@DungeonActivity, R.raw.monsters)
+                jsonTreasure =
+                    JsonResourceLoader.loadFromRawRes(this@DungeonActivity, R.raw.treasures)
             }
             viewModel.initDungeon(
                 extras = intent.extras,
@@ -129,7 +130,11 @@ class DungeonActivity : ComponentActivity() {
                     },
                     onExportClick = {
                         if (!isFastDoubleClick()) {
-                            viewModel.onExportClicked(ExportManager.isStorageWritableAndHasSpace(this))
+                            viewModel.onExportClicked(
+                                ExportManager.isStorageWritableAndHasSpace(
+                                    this
+                                )
+                            )
                         }
                     },
                     onItemClick = { index, texture ->
@@ -249,11 +254,10 @@ class DungeonActivity : ComponentActivity() {
 
     private fun getScreenText(): String {
         val text = resources.getStringArray(R.array.loading_screen_gen_array)
-        val random = Random()
         return if (viewModel.uiState.value.dungeonId != -1L) {
             getString(R.string.loading_text)
         } else {
-            text[random.nextInt(text.size)]
+            text.random()
         }
     }
 

@@ -29,14 +29,12 @@ fun View.initViewTreeOwners(activity: ComponentActivity? = context.findComponent
 class ComposeDialogHandle(
     private val dialog: android.app.Dialog,
 ) {
-    private var isDismissed = false
+    internal var isProgrammaticDismiss = false
 
     fun dismiss() {
-        if (!isDismissed) {
-            isDismissed = true
-            if (dialog.isShowing) {
-                dialog.dismiss()
-            }
+        if (dialog.isShowing) {
+            isProgrammaticDismiss = true
+            dialog.dismiss()
         }
     }
 }
@@ -45,7 +43,7 @@ fun Activity.showComposeDialog(
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit,
 ): ComposeDialogHandle {
-    var handle: ComposeDialogHandle? = null
+    lateinit var handle: ComposeDialogHandle
     val composeView = ComposeView(this@showComposeDialog)
     val dialog = android.app.Dialog(this, externius.rdmg.R.style.Dialog).apply {
         window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -60,21 +58,14 @@ fun Activity.showComposeDialog(
         setContentView(composeView)
         setOnDismissListener {
             composeView.disposeComposition()
-            handle?.dismiss()
-            onDismissRequest()
+            if (!handle.isProgrammaticDismiss) {
+                onDismissRequest()
+            }
         }
     }
     handle = ComposeDialogHandle(dialog)
     dialog.show()
     return handle
-}
-
-fun View.showComposeDialog(
-    onDismissRequest: () -> Unit,
-    content: @Composable () -> Unit,
-): ComposeDialogHandle? {
-    val activity = context.findComponentActivity() ?: return null
-    return activity.showComposeDialog(onDismissRequest, content)
 }
 
 fun String.stripMonsterPrefix(): String {

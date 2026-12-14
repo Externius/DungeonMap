@@ -51,21 +51,56 @@ class MainViewModel @Inject constructor(
     fun setFromEntity(dungeon: DungeonEntity) {
         _formState.update { current ->
             current.copy(
-                dungeonDifficulty = dungeon.dungeonDifficulty?.let { DungeonDifficulty.fromString(it) } ?: current.dungeonDifficulty,
+                dungeonDifficulty = dungeon.dungeonDifficulty?.let { DungeonDifficulty.fromString(it) }
+                    ?: current.dungeonDifficulty,
                 partyLevel = dungeon.partyLevel ?: current.partyLevel,
                 partySize = dungeon.partySize ?: current.partySize,
-                treasureValue = dungeon.treasureValue?.let { TreasureValue.fromString(it) } ?: current.treasureValue,
-                itemsRarity = dungeon.itemsRarity?.let { ItemRarity.fromString(it) } ?: current.itemsRarity,
-                dungeonSize = dungeon.dungeonSize?.let { DungeonSize.fromString(it) } ?: current.dungeonSize,
-                roomDensity = dungeon.roomDensity?.let { RoomDensity.fromString(it) } ?: current.roomDensity,
+                treasureValue = dungeon.treasureValue?.let { TreasureValue.fromString(it) }
+                    ?: current.treasureValue,
+                itemsRarity = dungeon.itemsRarity?.let { ItemRarity.fromString(it) }
+                    ?: current.itemsRarity,
+                dungeonSize = dungeon.dungeonSize?.let { DungeonSize.fromString(it) }
+                    ?: current.dungeonSize,
+                roomDensity = dungeon.roomDensity?.let { RoomDensity.fromString(it) }
+                    ?: current.roomDensity,
                 roomSize = dungeon.roomSize?.let { RoomSize.fromString(it) } ?: current.roomSize,
                 traps = dungeon.traps?.let { TrapFrequency.fromString(it) } ?: current.traps,
-                corridors = dungeon.corridors ?: current.corridors,
-                monsterType = dungeon.monsterType ?: current.monsterType,
-                deadEnds = dungeon.deadEnds ?: current.deadEnds,
-                roamingMonsters = dungeon.roamingMonsters?.let { RoamingMonsterFrequency.fromString(it) } ?: current.roamingMonsters,
+                corridors = dungeon.corridors?.let { formatYesNo(it) } ?: current.corridors,
+                monsterType = dungeon.monsterType?.let { formatMonsterType(it) }
+                    ?: current.monsterType,
+                deadEnds = dungeon.deadEnds?.let { formatYesNo(it) } ?: current.deadEnds,
+                roamingMonsters = dungeon.roamingMonsters?.let {
+                    RoamingMonsterFrequency.fromString(
+                        it
+                    )
+                } ?: current.roamingMonsters,
             )
         }
+    }
+
+    private fun formatYesNo(value: String): String {
+        return if (value.equals("YES", ignoreCase = true) || value.equals(
+                "Yes",
+                ignoreCase = true
+            )
+        ) {
+            "Yes"
+        } else {
+            "No"
+        }
+    }
+
+    private fun formatMonsterType(value: String): String {
+        if (value.isBlank()) return "Any"
+        if (value.equals("any", ignoreCase = true)) return "Any"
+        if (value.equals("none", ignoreCase = true)) return "None"
+        return value.split(",")
+            .joinToString(", ") { part ->
+                part.trim().split(" ").joinToString(" ") { word ->
+                    word.lowercase()
+                        .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                }
+            }
     }
 
     fun deleteDungeon(id: Long) {

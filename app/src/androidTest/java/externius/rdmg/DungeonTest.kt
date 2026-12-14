@@ -58,6 +58,14 @@ class DungeonTest {
         composeTestRule.onNodeWithTag("dungeon_activity_generate_button").assertExists()
         composeTestRule.onNodeWithTag("dungeon_activity_export_button").assertExists()
 
+        composeTestRule.onNodeWithTag("dungeon_activity_generate_button").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            composeTestRule
+                .onAllNodesWithTag("dungeon_activity_save_button")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
         composeTestRule.runOnUiThread {
             composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
         }

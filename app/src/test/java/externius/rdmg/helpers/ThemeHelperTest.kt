@@ -1,7 +1,6 @@
 package externius.rdmg.helpers
 
 import android.content.Context
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
@@ -30,12 +29,11 @@ class ThemeHelperTest {
     }
 
     @Test
-    fun testApplyTheme() = runTest {
+    fun testGetSavedThemeModeFlow() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ThemeHelper.setThemeMode(context, ThemeHelper.MODE_NIGHT)
 
-        ThemeHelper.applyTheme(context, backgroundScope)
-        testScheduler.advanceUntilIdle()
-        assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
+        val flowMode = ThemeHelper.getSavedThemeModeFlow(context).first()
+        assertEquals(ThemeHelper.MODE_NIGHT, flowMode)
     }
 }

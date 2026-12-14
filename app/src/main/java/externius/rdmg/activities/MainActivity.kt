@@ -1,6 +1,5 @@
 package externius.rdmg.activities
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -10,15 +9,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import externius.rdmg.R
 import externius.rdmg.database.DungeonConstants
 import externius.rdmg.database.DungeonEntity
-import externius.rdmg.database.DungeonSummary
 import externius.rdmg.helpers.ThemeHelper
 import externius.rdmg.ui.dialogs.ComposeDialogHandle
-import externius.rdmg.ui.dialogs.LoadDungeonsContent
+import externius.rdmg.ui.dialogs.LoadDungeonsDialog
+import externius.rdmg.ui.dialogs.ThemeSelectionContent
 import externius.rdmg.ui.dialogs.showComposeDialog
 import externius.rdmg.ui.screens.MainFormState
 import externius.rdmg.ui.screens.MainScreen
@@ -83,46 +83,28 @@ class MainActivity : ComponentActivity() {
             onDismissRequest = { dismissLoadDialog() },
         ) {
             val summaries by viewModel.dungeonSummaries.collectAsState(initial = emptyList())
-            LoadDungeonsContent(
+            LoadDungeonsDialog(
                 summaries = summaries,
                 onDismiss = { dismissLoadDialog() },
-                onDeleteAll = { deleteAllData(summaries) },
-                onItemClick = { (id) -> getSelectedDungeon(id) },
-                onItemLongClick = { (id) -> deleteSingleDungeon(id) },
-            )
-        }
-    }
-
-    private fun deleteAllData(summaries: List<DungeonSummary>) {
-        if (summaries.isNotEmpty()) {
-            AlertDialog.Builder(this)
-                .setMessage(getString(R.string.delete_confirmation_text))
-                .setPositiveButton(getString(android.R.string.ok)) { _, _ ->
+                onDeleteAllConfirm = {
                     viewModel.deleteAllDungeons()
                     Toast.makeText(
                         this@MainActivity,
                         getString(R.string.all_deleted),
-                        Toast.LENGTH_SHORT
+                        Toast.LENGTH_SHORT,
                     ).show()
-                }
-                .setNegativeButton(getString(android.R.string.cancel), null)
-                .show()
+                },
+                onDeleteSingleConfirm = { id ->
+                    viewModel.deleteDungeon(id)
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.selected_deleted),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                onItemClick = { (id) -> getSelectedDungeon(id) },
+            )
         }
-    }
-
-    private fun deleteSingleDungeon(id: Long) {
-        AlertDialog.Builder(this)
-            .setMessage(getString(R.string.delete_confirmation_single_text))
-            .setPositiveButton(getString(android.R.string.ok)) { _, _ ->
-                viewModel.deleteDungeon(id)
-                Toast.makeText(
-                    this@MainActivity,
-                    getString(R.string.selected_deleted),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-            .setNegativeButton(getString(android.R.string.cancel), null)
-            .show()
     }
 
     private fun getSelectedDungeon(id: Long) {
@@ -184,33 +166,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showThemeSelectionDialog() {
-        lifecycleScope.launch {
-            val currentThemeMode = ThemeHelper.getSavedThemeMode(this@MainActivity)
-            val modes = arrayOf(
-                getString(R.string.theme_system_default),
-                getString(R.string.theme_light),
-                getString(R.string.theme_dark)
-            )
-            val selectedIndex = when (currentThemeMode) {
-                ThemeHelper.MODE_LIGHT -> 1
-                ThemeHelper.MODE_NIGHT -> 2
-                else -> 0
-            }
-
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(R.string.select_theme)
-                .setSingleChoiceItems(modes, selectedIndex) { dialog, which ->
-                    val newMode = when (which) {
-                        1 -> ThemeHelper.MODE_LIGHT
-                        2 -> ThemeHelper.MODE_NIGHT
-                        else -> ThemeHelper.MODE_SYSTEM
-                    }
+        dismissLoadDialog()
+        composeDialogHandle = showComposeDialog(
+            onDismissRequest = { dismissLoadDialog() },
+        ) {
+            val themeFlow =
+                remember(this@MainActivity) { ThemeHelper.getSavedThemeModeFlow(this@MainActivity) }
+            val themeMode by themeFlow.collectAsState(initial = ThemeHelper.MODE_SYSTEM)
+            ThemeSelectionContent(
+                currentThemeMode = themeMode,
+                onDismiss = { dismissLoadDialog() },
+                onThemeSelected = { newMode ->
                     lifecycleScope.launch {
                         ThemeHelper.setThemeMode(this@MainActivity, newMode)
                     }
-                    dialog.dismiss()
-                }
-                .show()
+                    dismissLoadDialog()
+                },
+            )
         }
     }
 }
