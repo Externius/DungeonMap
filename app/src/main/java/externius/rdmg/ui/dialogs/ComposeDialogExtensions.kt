@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import externius.rdmg.helpers.RoomPrefixes
 import externius.rdmg.ui.theme.DungeonMapTheme
 
 tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
@@ -70,16 +71,16 @@ fun Activity.showComposeDialog(
 
 fun String.stripMonsterPrefix(): String {
     var text = this.trim()
-    while (text.startsWith("Monsters:", ignoreCase = true)) {
-        text = text.substring("Monsters:".length).trim()
+    while (text.startsWith(RoomPrefixes.PREFIX_MONSTERS, ignoreCase = true)) {
+        text = text.substring(RoomPrefixes.PREFIX_MONSTERS.length).trim()
     }
     return text
 }
 
 fun String.stripTreasurePrefix(): String {
     var text = this.trim()
-    while (text.startsWith("Treasures:", ignoreCase = true)) {
-        text = text.substring("Treasures:".length).trim()
+    while (text.startsWith(RoomPrefixes.PREFIX_TREASURES, ignoreCase = true)) {
+        text = text.substring(RoomPrefixes.PREFIX_TREASURES.length).trim()
     }
     return text
 }

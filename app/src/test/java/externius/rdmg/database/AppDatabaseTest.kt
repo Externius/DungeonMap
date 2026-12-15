@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
@@ -148,9 +149,9 @@ class AppDatabaseTest {
             roomDensity = "20",
             roomSize = "20",
             traps = "Few",
-            corridors = "YES",
+            corridors = YesNoOptions.YES,
             monsterType = "any",
-            deadEnds = "NO",
+            deadEnds = YesNoOptions.NO,
             roamingMonsters = "Few",
             dungeonCreated = LocalDate.now().toString()
         )

@@ -12,6 +12,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 object ExportManager {
+    const val MIME_TYPE_HTML = "text/html"
+    const val DEFAULT_FILE_NAME = "dungeon.html"
 
     fun generateHTML(
         bmp: Bitmap?,
