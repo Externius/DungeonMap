@@ -20,8 +20,8 @@ android {
         applicationId = "externius.rdmg"
         minSdk = 30
         targetSdk = 37
-        versionCode = 61
-        versionName = "1.3.1"
+        versionCode = 62
+        versionName = "1.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -83,7 +83,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
 
     implementation(libs.androidx.annotation)
-    implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)
