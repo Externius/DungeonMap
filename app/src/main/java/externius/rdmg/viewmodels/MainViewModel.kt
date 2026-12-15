@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+import externius.rdmg.helpers.MonsterTypeDefaults
+import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.enums.DungeonDifficulty
 import externius.rdmg.models.enums.DungeonSize
 import externius.rdmg.models.enums.ItemRarity
@@ -78,22 +80,12 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun formatYesNo(value: String): String {
-        return if (value.equals("YES", ignoreCase = true) || value.equals(
-                "Yes",
-                ignoreCase = true
-            )
-        ) {
-            "Yes"
-        } else {
-            "No"
-        }
-    }
+    private fun formatYesNo(value: String): String = YesNoOptions.formatYesNo(value)
 
     private fun formatMonsterType(value: String): String {
-        if (value.isBlank()) return "Any"
-        if (value.equals("any", ignoreCase = true)) return "Any"
-        if (value.equals("none", ignoreCase = true)) return "None"
+        if (value.isBlank()) return MonsterTypeDefaults.ANY
+        if (value.equals(MonsterTypeDefaults.ANY, ignoreCase = true)) return MonsterTypeDefaults.ANY
+        if (value.equals(MonsterTypeDefaults.NONE, ignoreCase = true)) return MonsterTypeDefaults.NONE
         return value.split(",")
             .joinToString(", ") { part ->
                 part.trim().split(" ").joinToString(" ") { word ->

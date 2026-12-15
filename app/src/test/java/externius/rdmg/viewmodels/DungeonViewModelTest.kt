@@ -8,10 +8,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import externius.rdmg.R
 import externius.rdmg.database.AppDatabase
-import externius.rdmg.database.DungeonConstants
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.helpers.DungeonHelper
+import externius.rdmg.helpers.IntentExtras
+import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.EditPopupState
 import externius.rdmg.models.RoamingMonsterDescription
@@ -78,10 +79,10 @@ class DungeonViewModelTest {
 
     @Test
     fun testInitDungeonWithExistingIdLoadsFromDatabase() = runTest {
-        val entity = createTestEntity("Database Test Dungeon")
+        val entity = createTestEntity()
         val id = dungeonDao.insert(entity)
         val bundle = Bundle().apply {
-            putLong(DungeonConstants.DUNGEON_ID, id)
+            putLong(IntentExtras.EXTRA_DUNGEON_ID, id)
         }
 
         viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
@@ -89,21 +90,6 @@ class DungeonViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(id, state.dungeonId)
         assertEquals("Database Test Dungeon", state.loadedEntity?.dungeonName)
-    }
-
-    @Test
-    fun testInitDungeonWithMainActivityDungeonIdKeyLoadsFromDatabase() = runTest {
-        val entity = createTestEntity("MainActivity Extra Key Dungeon")
-        val id = dungeonDao.insert(entity)
-        val bundle = Bundle().apply {
-            putLong("DUNGEON_ID", id)
-        }
-
-        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
-
-        val state = viewModel.uiState.value
-        assertEquals(id, state.dungeonId)
-        assertEquals("MainActivity Extra Key Dungeon", state.loadedEntity?.dungeonName)
     }
 
     @Test
@@ -195,9 +181,9 @@ class DungeonViewModelTest {
     @Test
     fun testInitDungeonParsesExtrasAndGeneratesNewDungeon() = runTest {
         val bundle = Bundle().apply {
-            putString(DungeonConstants.DUNGEON_DIFFICULTY, "Hard")
-            putString(DungeonConstants.DUNGEON_SIZE, "Medium")
-            putString(DungeonConstants.CORRIDORS, "YES")
+            putString(IntentExtras.EXTRA_DUNGEON_DIFFICULTY, "Hard")
+            putString(IntentExtras.EXTRA_DUNGEON_SIZE, "Medium")
+            putString(IntentExtras.EXTRA_CORRIDORS, YesNoOptions.YES)
         }
 
         viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
@@ -215,7 +201,7 @@ class DungeonViewModelTest {
             putLong("SOME_LONG_KEY", 12345L)
             putInt("SOME_INT_KEY", 42)
             putBoolean("SOME_BOOL_KEY", true)
-            putString(DungeonConstants.DUNGEON_DIFFICULTY, "Hard")
+            putString(IntentExtras.EXTRA_DUNGEON_DIFFICULTY, "Hard")
         }
 
         viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
@@ -320,7 +306,7 @@ class DungeonViewModelTest {
     @Test
     fun testInitDungeon_setsThemeInDungeonConfig() = runTest {
         val bundle = Bundle().apply {
-            putString("THEME", "Light")
+            putString(IntentExtras.EXTRA_THEME, "Light")
         }
         viewModel.initDungeon(bundle, null, null, 100)
         val state = viewModel.uiState.value
@@ -328,7 +314,7 @@ class DungeonViewModelTest {
     }
 
     private fun createTestEntity(
-        name: String,
+        name: String = "Database Test Dungeon",
         loadedDungeon: List<List<DungeonTile>> = listOf(listOf(DungeonTile(name.hashCode(), 0)))
     ): DungeonEntity {
         return DungeonEntity(
@@ -346,9 +332,9 @@ class DungeonViewModelTest {
             roomDensity = "20",
             roomSize = "20",
             traps = "Few",
-            corridors = "YES",
+            corridors = YesNoOptions.YES,
             monsterType = "any",
-            deadEnds = "NO",
+            deadEnds = YesNoOptions.NO,
             roamingMonsters = "Few",
             dungeonCreated = LocalDate.now().toString()
         )

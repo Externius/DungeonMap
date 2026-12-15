@@ -6,9 +6,6 @@ desugarJdkLibs = "2.1.5"
 hilt = "2.61"
 
 androidxAnnotation = "1.11.0"
-androidxAppCompat = "1.8.0"
-androidxConstraintLayout = "2.2.2"
-material = "1.14.0"
 androidxActivity = "1.13.0"
 androidxLifecycle = "2.11.1"
 kotlinxSerialization = "1.13.0"
@@ -31,9 +28,6 @@ uiautomator = "2.4.1"
 [libraries]
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
-androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidxAppCompat" }
-androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "androidxConstraintLayout" }
-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "androidxActivity" }
 androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "androidxLifecycle" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }

@@ -1,5 +1,6 @@
 package externius.rdmg.ui.screens
 
+import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import externius.rdmg.R
+import externius.rdmg.helpers.IntentExtras
+import externius.rdmg.helpers.MonsterTypeDefaults
+import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.enums.DungeonDifficulty
 import externius.rdmg.models.enums.DungeonSize
 import externius.rdmg.models.enums.ItemRarity
@@ -72,22 +76,40 @@ data class MainFormState(
     val itemsRarity: ItemRarity = ItemRarity.Rare,
     val roomDensity: RoomDensity = RoomDensity.Low,
     val roomSize: RoomSize = RoomSize.Small,
-    val monsterType: String = "Any",
+    val monsterType: String = MonsterTypeDefaults.ANY,
     val traps: TrapFrequency = TrapFrequency.Few,
-    val deadEnds: String = "Yes",
-    val corridors: String = "Yes",
+    val deadEnds: String = YesNoOptions.YES,
+    val corridors: String = YesNoOptions.YES,
     val roamingMonsters: RoamingMonsterFrequency = RoamingMonsterFrequency.None,
     val theme: String = "Dark",
 ) {
-    val isCorridorsYes: Boolean get() = corridors.equals("Yes", ignoreCase = true)
+    val isCorridorsYes: Boolean get() = YesNoOptions.parse(corridors)
     val isTrapsEnabled: Boolean get() = isCorridorsYes
     val isRoomDensityEnabled: Boolean get() = isCorridorsYes
     val isDeadEndsEnabled: Boolean get() = isCorridorsYes
     val isRoamingMonstersEnabled: Boolean
         get() = isCorridorsYes && !monsterType.equals(
-            "none",
+            MonsterTypeDefaults.NONE,
             ignoreCase = true
         )
+}
+
+fun MainFormState.toBundle(dungeonId: Long = -1L): Bundle = Bundle().apply {
+    putLong(IntentExtras.EXTRA_DUNGEON_ID, dungeonId)
+    putString(IntentExtras.EXTRA_DUNGEON_DIFFICULTY, dungeonDifficulty.name)
+    putString(IntentExtras.EXTRA_PARTY_LEVEL, partyLevel)
+    putString(IntentExtras.EXTRA_PARTY_SIZE, partySize)
+    putString(IntentExtras.EXTRA_TREASURE_VALUE, treasureValue.name)
+    putString(IntentExtras.EXTRA_ITEMS_RARITY, itemsRarity.displayName)
+    putString(IntentExtras.EXTRA_DUNGEON_SIZE, dungeonSize.name)
+    putString(IntentExtras.EXTRA_ROOM_DENSITY, roomDensity.name)
+    putString(IntentExtras.EXTRA_ROOM_SIZE, roomSize.name)
+    putString(IntentExtras.EXTRA_TRAPS, traps.name)
+    putString(IntentExtras.EXTRA_CORRIDORS, corridors)
+    putString(IntentExtras.EXTRA_MONSTER_TYPE, monsterType)
+    putString(IntentExtras.EXTRA_DEAD_ENDS, deadEnds)
+    putString(IntentExtras.EXTRA_ROAMING_MONSTERS, roamingMonsters.name)
+    putString(IntentExtras.EXTRA_THEME, theme)
 }
 
 @Composable
@@ -137,8 +159,12 @@ fun MainScreen(
             BooleanArray(monsterTypeList.size) { idx ->
                 val monsterName = monsterTypeList[idx]
                 when {
-                    formState.monsterType.equals("Any", ignoreCase = true) -> true
-                    formState.monsterType.equals("None", ignoreCase = true) -> false
+                    formState.monsterType.equals(MonsterTypeDefaults.ANY, ignoreCase = true) -> true
+                    formState.monsterType.equals(
+                        MonsterTypeDefaults.NONE,
+                        ignoreCase = true
+                    ) -> false
+
                     else -> formState.monsterType.split(",")
                         .any { monsterName.contains(it.trim(), ignoreCase = true) }
                 }
@@ -153,16 +179,17 @@ fun MainScreen(
                     val selectedNames =
                         monsterTypeList.filterIndexed { index, _ -> newSelection[index] }
                     val newText = when {
-                        selectedNames.size == monsterTypeList.size -> "Any"
-                        selectedNames.isEmpty() -> "None"
+                        selectedNames.size == monsterTypeList.size -> MonsterTypeDefaults.ANY
+                        selectedNames.isEmpty() -> MonsterTypeDefaults.NONE
                         else -> selectedNames.joinToString(", ")
                     }
                     val nextState = formState.copy(monsterType = newText)
-                    val updatedState = if (newText.equals("none", ignoreCase = true)) {
-                        nextState.copy(roamingMonsters = RoamingMonsterFrequency.None)
-                    } else {
-                        nextState
-                    }
+                    val updatedState =
+                        if (newText.equals(MonsterTypeDefaults.NONE, ignoreCase = true)) {
+                            nextState.copy(roamingMonsters = RoamingMonsterFrequency.None)
+                        } else {
+                            nextState
+                        }
                     onFormStateChange(updatedState)
                     showMonsterDialog = false
                 }
@@ -331,7 +358,7 @@ fun MainScreen(
                 label = stringResource(R.string.items_rarity),
                 labelTag = "items_rarity_text",
                 fieldTag = "items_rarity",
-                selectedValue = if (formState.itemsRarity == ItemRarity.VeryRare) "Very Rare" else formState.itemsRarity.name,
+                selectedValue = formState.itemsRarity.displayName,
                 options = itemsRarityOptions,
                 onValueSelected = {
                     onFormStateChange(
@@ -422,7 +449,7 @@ fun MainScreen(
                 selectedValue = formState.corridors,
                 options = corridorsOptions,
                 onValueSelected = { selectedCorridors ->
-                    val isNo = selectedCorridors.equals("no", ignoreCase = true)
+                    val isNo = !YesNoOptions.parse(selectedCorridors)
                     val nextState = if (isNo) {
                         formState.copy(
                             corridors = selectedCorridors,

@@ -7,6 +7,7 @@ import externius.rdmg.database.AppDatabase
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.models.DungeonTile
+import externius.rdmg.helpers.YesNoOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -112,14 +113,14 @@ class MainViewModelTest {
     @Test
     fun testSetFromEntity_normalizesCorridorsDeadEndsAndMonsterType() = runTest {
         val entity = createTestEntity("Dungeon Test").copy(
-            corridors = "YES",
-            deadEnds = "NO",
+            corridors = YesNoOptions.YES,
+            deadEnds = YesNoOptions.NO,
             monsterType = "aberration, beast"
         )
         viewModel.setFromEntity(entity)
         val formState = viewModel.formState.value
-        assertEquals("Yes", formState.corridors)
-        assertEquals("No", formState.deadEnds)
+        assertEquals(YesNoOptions.YES, formState.corridors)
+        assertEquals(YesNoOptions.NO, formState.deadEnds)
         assertEquals("Aberration, Beast", formState.monsterType)
     }
 
@@ -142,9 +143,9 @@ class MainViewModelTest {
             roomDensity = "20",
             roomSize = "20",
             traps = "Few",
-            corridors = "YES",
+            corridors = YesNoOptions.YES,
             monsterType = "any",
-            deadEnds = "NO",
+            deadEnds = YesNoOptions.NO,
             roamingMonsters = "Few",
             dungeonCreated = LocalDate.now().toString()
         )

@@ -28,6 +28,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import externius.rdmg.R
 import externius.rdmg.helpers.ExportManager
 import externius.rdmg.helpers.JsonResourceLoader
+import externius.rdmg.helpers.RoomPrefixes
 import externius.rdmg.models.EditPopupState
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
@@ -69,7 +70,7 @@ class DungeonActivity : ComponentActivity() {
     private lateinit var dungeonMapView: DungeonMapView
 
     private val exportActivityResultLauncher: ActivityResultLauncher<String> =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri: Uri? ->
+        registerForActivityResult(ActivityResultContracts.CreateDocument(ExportManager.MIME_TYPE_HTML)) { uri: Uri? ->
             uri?.let { saveDungeonMap(it) }
         }
 
@@ -358,8 +359,8 @@ class DungeonActivity : ComponentActivity() {
                             val cleanTreasures = treasures.stripTreasurePrefix()
                             val newRoom = RoomDescription(
                                 room.name,
-                                "Treasures: $cleanTreasures",
-                                "Monsters: $cleanMonsters",
+                                "${RoomPrefixes.PREFIX_TREASURES} $cleanTreasures",
+                                "${RoomPrefixes.PREFIX_MONSTERS} $cleanMonsters",
                                 room.doors
                             )
                             viewModel.editPopupState = null
@@ -603,7 +604,7 @@ class DungeonActivity : ComponentActivity() {
         return false
     }
 
-    private fun popUpForExport(fileName: String = "dungeon.html") {
+    private fun popUpForExport(fileName: String = ExportManager.DEFAULT_FILE_NAME) {
         try {
             exportActivityResultLauncher.launch(fileName)
         } catch (e: ActivityNotFoundException) {
