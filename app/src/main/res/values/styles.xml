@@ -11,9 +11,4 @@
         <item name="android:windowActionBar">false</item>
     </style>
 
-    <style name="Dialog" parent="@android:style/Theme.Material.Dialog">
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowIsFloating">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-    </style>
 </resources>

@@ -20,8 +20,8 @@ android {
         applicationId = "externius.rdmg"
         minSdk = 30
         targetSdk = 37
-        versionCode = 62
-        versionName = "1.4.0"
+        versionCode = 63
+        versionName = "1.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -37,7 +37,6 @@ android {
 
     lint {
         warningsAsErrors = true
-        disable.addAll(listOf("GradleDependency", "NewerVersionAvailable"))
     }
 
     buildFeatures {
@@ -58,7 +57,6 @@ android {
     }
 
     compileOptions {
-        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -71,8 +69,6 @@ android {
 }
 
 dependencies {
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
-
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui.core)
     implementation(libs.androidx.compose.ui.graphics)
@@ -82,7 +78,6 @@ dependencies {
     implementation(libs.compose.material.icons.core)
     implementation(libs.androidx.activity.compose)
 
-    implementation(libs.androidx.annotation)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)

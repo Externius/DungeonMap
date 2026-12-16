@@ -19,7 +19,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -32,13 +34,9 @@ import externius.rdmg.helpers.RoomPrefixes
 import externius.rdmg.models.EditPopupState
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
+import externius.rdmg.models.RoomDetailsState
 import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.enums.Textures
-import externius.rdmg.ui.dialogs.ComposeDialogHandle
-import externius.rdmg.ui.dialogs.RoomDetailsContent
-import externius.rdmg.ui.dialogs.RoomEditContent
-import externius.rdmg.ui.dialogs.TrapEditContent
-import externius.rdmg.ui.dialogs.showComposeDialog
 import externius.rdmg.ui.dialogs.stripMonsterPrefix
 import externius.rdmg.ui.dialogs.stripTreasurePrefix
 import externius.rdmg.ui.screens.DungeonScreen
@@ -59,8 +57,8 @@ class DungeonActivity : ComponentActivity() {
 
     private var mLastClickTime: Long = 0
     private var area = 0
-    private var composeDialogHandle: ComposeDialogHandle? = null
     private var isRestoringEditPopup = false
+    private var detailsDialogState by mutableStateOf<RoomDetailsState?>(null)
 
     private var lastLoadedDungeon: List<List<externius.rdmg.models.DungeonTile>>? = null
     private var lastRoomDesc: List<RoomDescription>? = null
@@ -149,6 +147,43 @@ class DungeonActivity : ComponentActivity() {
                     onItemLongClick = { index, texture ->
                         editPopUp(index, texture)
                     },
+                    detailsDialogState = detailsDialogState,
+                    onDismissDetailsDialog = { detailsDialogState = null },
+                    onDismissEditPopup = { viewModel.editPopupState = null },
+                    onSaveRoomEdit = { index, room, monsters, treasures ->
+                        val cleanMonsters = monsters.stripMonsterPrefix()
+                        val cleanTreasures = treasures.stripTreasurePrefix()
+                        val newRoom = RoomDescription(
+                            room.name,
+                            "${RoomPrefixes.PREFIX_TREASURES} $cleanTreasures",
+                            "${RoomPrefixes.PREFIX_MONSTERS} $cleanMonsters",
+                            room.doors
+                        )
+                        viewModel.editPopupState = null
+                        viewModel.updateRoomDescriptionAt(index, newRoom)
+                    },
+                    onSaveTrapEdit = { index, trap, newDesc ->
+                        val newTrap = TrapDescription(trap.name, newDesc)
+                        viewModel.editPopupState = null
+                        viewModel.updateTrapDescriptionAt(index, newTrap)
+                    },
+                    onSaveRoamingMonsterEdit = { index, monster, newDesc ->
+                        val newMonster = RoamingMonsterDescription(monster.name, newDesc)
+                        viewModel.editPopupState = null
+                        viewModel.updateRoamingMonsterDescriptionAt(index, newMonster)
+                    },
+                    onUpdateMonsterText = { text ->
+                        viewModel.editPopupState =
+                            viewModel.editPopupState?.copy(monsterText = text)
+                    },
+                    onUpdateTreasureText = { text ->
+                        viewModel.editPopupState =
+                            viewModel.editPopupState?.copy(treasureText = text)
+                    },
+                    onUpdateDescriptionText = { text ->
+                        viewModel.editPopupState =
+                            viewModel.editPopupState?.copy(descriptionText = text)
+                    },
                 )
             }
         }
@@ -229,9 +264,7 @@ class DungeonActivity : ComponentActivity() {
 
         if (isRestoringEditPopup) {
             state.editPopupState?.let { popupState ->
-                if (composeDialogHandle == null) {
-                    editPopUp(popupState.index, popupState.texture, popupState)
-                }
+                editPopUp(popupState.index, popupState.texture, popupState)
             }
             isRestoringEditPopup = false
         }
@@ -264,15 +297,9 @@ class DungeonActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        dismissDialog()
         if (::dungeonMapView.isInitialized) {
             dungeonMapView.recycle()
         }
-    }
-
-    private fun dismissDialog() {
-        composeDialogHandle?.dismiss()
-        composeDialogHandle = null
     }
 
     private fun checkTileTap(touchX: Float, touchY: Float, isLongPress: Boolean) {
@@ -316,9 +343,6 @@ class DungeonActivity : ComponentActivity() {
     }
 
     private fun editPopUp(index: Int, texture: Textures, restoredState: EditPopupState? = null) {
-        if ((composeDialogHandle != null) && (restoredState == null)) return
-        dismissDialog()
-
         when (texture) {
             Textures.ROOM -> {
                 val roomsList = viewModel.uiState.value.loadedRoomDescription ?: run {
@@ -341,46 +365,6 @@ class DungeonActivity : ComponentActivity() {
                     monsterText = initialMonster,
                     treasureText = initialTreasure
                 )
-
-                composeDialogHandle = showComposeDialog(
-                    onDismissRequest = {
-                        if (!isChangingConfigurations) {
-                            viewModel.editPopupState = null
-                        }
-                        dismissDialog()
-                    }
-                ) {
-                    RoomEditContent(
-                        roomName = room.name ?: "",
-                        initialMonsters = initialMonster,
-                        initialTreasures = initialTreasure,
-                        onSave = { monsters, treasures ->
-                            val cleanMonsters = monsters.stripMonsterPrefix()
-                            val cleanTreasures = treasures.stripTreasurePrefix()
-                            val newRoom = RoomDescription(
-                                room.name,
-                                "${RoomPrefixes.PREFIX_TREASURES} $cleanTreasures",
-                                "${RoomPrefixes.PREFIX_MONSTERS} $cleanMonsters",
-                                room.doors
-                            )
-                            viewModel.editPopupState = null
-                            viewModel.updateRoomDescriptionAt(index, newRoom)
-                            dismissDialog()
-                        },
-                        onCancel = {
-                            viewModel.editPopupState = null
-                            dismissDialog()
-                        },
-                        onMonsterChange = { monsters ->
-                            viewModel.editPopupState =
-                                viewModel.editPopupState?.copy(monsterText = monsters)
-                        },
-                        onTreasureChange = { treasures ->
-                            viewModel.editPopupState =
-                                viewModel.editPopupState?.copy(treasureText = treasures)
-                        }
-                    )
-                }
             }
 
             Textures.TRAP -> {
@@ -400,34 +384,6 @@ class DungeonActivity : ComponentActivity() {
                     texture = texture,
                     descriptionText = initialDesc
                 )
-
-                composeDialogHandle = showComposeDialog(
-                    onDismissRequest = {
-                        if (!isChangingConfigurations) {
-                            viewModel.editPopupState = null
-                        }
-                        dismissDialog()
-                    }
-                ) {
-                    TrapEditContent(
-                        title = trap.name ?: "",
-                        initialDescription = initialDesc,
-                        onSave = { newDesc ->
-                            val newTrap = TrapDescription(trap.name, newDesc)
-                            viewModel.editPopupState = null
-                            viewModel.updateTrapDescriptionAt(index, newTrap)
-                            dismissDialog()
-                        },
-                        onCancel = {
-                            viewModel.editPopupState = null
-                            dismissDialog()
-                        },
-                        onDescriptionChange = { newDesc ->
-                            viewModel.editPopupState =
-                                viewModel.editPopupState?.copy(descriptionText = newDesc)
-                        }
-                    )
-                }
             }
 
             Textures.ROAMING_MONSTER -> {
@@ -447,34 +403,6 @@ class DungeonActivity : ComponentActivity() {
                     texture = texture,
                     descriptionText = initialDesc
                 )
-
-                composeDialogHandle = showComposeDialog(
-                    onDismissRequest = {
-                        if (!isChangingConfigurations) {
-                            viewModel.editPopupState = null
-                        }
-                        dismissDialog()
-                    }
-                ) {
-                    TrapEditContent(
-                        title = monster.name ?: "",
-                        initialDescription = initialDesc,
-                        onSave = { newDesc ->
-                            val newMonster = RoamingMonsterDescription(monster.name, newDesc)
-                            viewModel.editPopupState = null
-                            viewModel.updateRoamingMonsterDescriptionAt(index, newMonster)
-                            dismissDialog()
-                        },
-                        onCancel = {
-                            viewModel.editPopupState = null
-                            dismissDialog()
-                        },
-                        onDescriptionChange = { newDesc ->
-                            viewModel.editPopupState =
-                                viewModel.editPopupState?.copy(descriptionText = newDesc)
-                        }
-                    )
-                }
             }
 
             else -> {
@@ -580,20 +508,14 @@ class DungeonActivity : ComponentActivity() {
         doorsText: String? = null,
         sectionLabel: String? = null
     ) {
-        dismissDialog()
-        composeDialogHandle = showComposeDialog(
-            onDismissRequest = { dismissDialog() }
-        ) {
-            RoomDetailsContent(
-                title = title,
-                detailsText = detailsText,
-                monstersText = monstersText,
-                treasuresText = treasuresText,
-                doorsText = doorsText,
-                sectionLabel = sectionLabel,
-                onDismiss = { dismissDialog() }
-            )
-        }
+        detailsDialogState = RoomDetailsState(
+            title = title,
+            detailsText = detailsText,
+            monstersText = monstersText,
+            treasuresText = treasuresText,
+            doorsText = doorsText,
+            sectionLabel = sectionLabel
+        )
     }
 
     private fun isFastDoubleClick(): Boolean {

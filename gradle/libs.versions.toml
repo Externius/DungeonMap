@@ -2,10 +2,8 @@
 agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.13"
-desugarJdkLibs = "2.1.5"
 hilt = "2.61"
 
-androidxAnnotation = "1.11.0"
 androidxActivity = "1.13.0"
 androidxLifecycle = "2.11.1"
 kotlinxSerialization = "1.13.0"
@@ -26,8 +24,6 @@ espresso = "3.7.0"
 uiautomator = "2.4.1"
 
 [libraries]
-desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
-androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
 androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "androidxLifecycle" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
