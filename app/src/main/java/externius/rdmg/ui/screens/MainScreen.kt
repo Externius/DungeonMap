@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,8 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import externius.rdmg.R
+import externius.rdmg.database.DungeonSummary
 import externius.rdmg.helpers.IntentExtras
 import externius.rdmg.helpers.MonsterTypeDefaults
+import externius.rdmg.helpers.ThemeHelper
 import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.enums.DungeonDifficulty
 import externius.rdmg.models.enums.DungeonSize
@@ -61,7 +64,9 @@ import externius.rdmg.models.enums.RoomDensity
 import externius.rdmg.models.enums.RoomSize
 import externius.rdmg.models.enums.TrapFrequency
 import externius.rdmg.models.enums.TreasureValue
+import externius.rdmg.ui.dialogs.LoadDungeonsDialog
 import externius.rdmg.ui.dialogs.MonsterTypeContent
+import externius.rdmg.ui.dialogs.ThemeSelectionContent
 import externius.rdmg.ui.theme.buttonTextColor
 import externius.rdmg.ui.theme.isAppInDarkTheme
 import externius.rdmg.ui.theme.primaryAccent
@@ -115,12 +120,18 @@ fun MainFormState.toBundle(dungeonId: Long = -1L): Bundle = Bundle().apply {
 @Composable
 fun MainScreen(
     formState: MainFormState,
+    modifier: Modifier = Modifier,
     onFormStateChange: (MainFormState) -> Unit,
     onGenerateClick: () -> Unit,
-    onLoadClick: () -> Unit,
-    onThemeToggleClick: () -> Unit,
     onAboutClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    dungeonSummaries: List<DungeonSummary> = emptyList(),
+    currentThemeMode: Int = ThemeHelper.MODE_SYSTEM,
+    onDeleteAllDungeons: () -> Unit = {},
+    onDeleteDungeon: (Long) -> Unit = {},
+    onSelectDungeon: (Long) -> Unit = {},
+    onThemeSelected: (Int) -> Unit = {},
+    onLoadClick: (() -> Unit)? = null,
+    onThemeToggleClick: (() -> Unit)? = null,
 ) {
     val monsterTypeArray = stringArrayResource(R.array.monster_type_array)
     val monsterTypeList = remember(monsterTypeArray) { monsterTypeArray.toList() }
@@ -152,7 +163,37 @@ fun MainScreen(
     val themeArray = stringArrayResource(R.array.theme_value_array)
     val themeOptions = remember(themeArray) { themeArray.toList() }
 
-    var showMonsterDialog by remember { mutableStateOf(value = false) }
+    var showMonsterDialog by remember { mutableStateOf(false) }
+    var showLoadDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
+
+    if (showLoadDialog) {
+        Dialog(onDismissRequest = { showLoadDialog = false }) {
+            LoadDungeonsDialog(
+                summaries = dungeonSummaries,
+                onDismiss = { showLoadDialog = false },
+                onDeleteAllConfirm = onDeleteAllDungeons,
+                onDeleteSingleConfirm = onDeleteDungeon,
+                onItemClick = { summary ->
+                    showLoadDialog = false
+                    onSelectDungeon(summary.id)
+                }
+            )
+        }
+    }
+
+    if (showThemeDialog) {
+        Dialog(onDismissRequest = { showThemeDialog = false }) {
+            ThemeSelectionContent(
+                currentThemeMode = currentThemeMode,
+                onDismiss = { showThemeDialog = false },
+                onThemeSelected = { mode ->
+                    showThemeDialog = false
+                    onThemeSelected(mode)
+                }
+            )
+        }
+    }
 
     if (showMonsterDialog) {
         val initialSelected = remember(formState.monsterType) {
@@ -207,7 +248,10 @@ fun MainScreen(
             TopAppBar(
                 title = { Text(text = stringResource(R.string.app_name)) },
                 actions = {
-                    IconButton(onClick = onThemeToggleClick) {
+                    IconButton(onClick = {
+                        showThemeDialog = true
+                        onThemeToggleClick?.invoke()
+                    }) {
                         Icon(
                             painter = painterResource(themeIconRes),
                             contentDescription = stringResource(R.string.select_theme),
@@ -231,7 +275,8 @@ fun MainScreen(
         },
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.primaryDivider
+                color = MaterialTheme.colorScheme.primaryDivider,
+                modifier = Modifier.navigationBarsPadding()
             ) {
                 Column(
                     modifier = Modifier
@@ -257,7 +302,10 @@ fun MainScreen(
                         )
                     }
                     Button(
-                        onClick = onLoadClick,
+                        onClick = {
+                            showLoadDialog = true
+                            onLoadClick?.invoke()
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("load_button"),

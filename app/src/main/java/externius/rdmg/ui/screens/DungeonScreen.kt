@@ -54,9 +54,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import externius.rdmg.R
 import externius.rdmg.models.DescriptionItem
+import externius.rdmg.models.RoamingMonsterDescription
+import externius.rdmg.models.RoomDescription
+import externius.rdmg.models.RoomDetailsState
+import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.enums.Textures
+import externius.rdmg.ui.dialogs.RoomDetailsContent
+import externius.rdmg.ui.dialogs.RoomEditContent
+import externius.rdmg.ui.dialogs.TrapEditContent
+import externius.rdmg.ui.dialogs.stripMonsterPrefix
+import externius.rdmg.ui.dialogs.stripTreasurePrefix
 import externius.rdmg.ui.theme.buttonTextColor
 import externius.rdmg.ui.theme.primaryAccent
 import externius.rdmg.ui.theme.primaryDivider
@@ -70,14 +80,97 @@ fun DungeonScreen(
     uiState: DungeonUiState,
     dungeonMapView: DungeonMapView,
     loadingText: String,
+    modifier: Modifier = Modifier,
     onBackClick: () -> Unit,
     onSaveClick: () -> Unit,
     onGenerateClick: () -> Unit,
     onExportClick: () -> Unit,
     onItemClick: (Int, Textures) -> Unit,
     onItemLongClick: (Int, Textures) -> Unit,
-    modifier: Modifier = Modifier,
+    detailsDialogState: RoomDetailsState? = null,
+    onDismissDetailsDialog: () -> Unit = {},
+    onDismissEditPopup: () -> Unit = {},
+    onSaveRoomEdit: (Int, RoomDescription, String, String) -> Unit = { _, _, _, _ -> },
+    onSaveTrapEdit: (Int, TrapDescription, String) -> Unit = { _, _, _ -> },
+    onSaveRoamingMonsterEdit: (Int, RoamingMonsterDescription, String) -> Unit = { _, _, _ -> },
+    onUpdateMonsterText: (String) -> Unit = {},
+    onUpdateTreasureText: (String) -> Unit = {},
+    onUpdateDescriptionText: (String) -> Unit = {},
 ) {
+    detailsDialogState?.let { details ->
+        Dialog(onDismissRequest = onDismissDetailsDialog) {
+            RoomDetailsContent(
+                title = details.title,
+                detailsText = details.detailsText,
+                monstersText = details.monstersText,
+                treasuresText = details.treasuresText,
+                doorsText = details.doorsText,
+                sectionLabel = details.sectionLabel,
+                onDismiss = onDismissDetailsDialog
+            )
+        }
+    }
+
+    uiState.editPopupState?.let { popupState ->
+        val texture = popupState.texture
+        val index = popupState.index
+        Dialog(onDismissRequest = onDismissEditPopup) {
+            when (texture) {
+                Textures.ROOM -> {
+                    val room = uiState.loadedRoomDescription?.getOrNull(index)
+                    if (room != null) {
+                        RoomEditContent(
+                            roomName = room.name ?: "",
+                            initialMonsters = popupState.monsterText ?: (room.monster
+                                ?: "").stripMonsterPrefix(),
+                            initialTreasures = popupState.treasureText ?: (room.treasure
+                                ?: "").stripTreasurePrefix(),
+                            onSave = { monsters, treasures ->
+                                onSaveRoomEdit(index, room, monsters, treasures)
+                            },
+                            onCancel = onDismissEditPopup,
+                            onMonsterChange = onUpdateMonsterText,
+                            onTreasureChange = onUpdateTreasureText
+                        )
+                    }
+                }
+
+                Textures.TRAP -> {
+                    val trap = uiState.loadedTrapDescription?.getOrNull(index)
+                    if (trap != null) {
+                        TrapEditContent(
+                            title = trap.name ?: "",
+                            initialDescription = popupState.descriptionText ?: (trap.description
+                                ?: ""),
+                            onSave = { newDesc ->
+                                onSaveTrapEdit(index, trap, newDesc)
+                            },
+                            onCancel = onDismissEditPopup,
+                            onDescriptionChange = onUpdateDescriptionText
+                        )
+                    }
+                }
+
+                Textures.ROAMING_MONSTER -> {
+                    val monster = uiState.loadedRoamingMonsterDescription?.getOrNull(index)
+                    if (monster != null) {
+                        TrapEditContent(
+                            title = monster.name ?: "",
+                            initialDescription = popupState.descriptionText ?: (monster.description
+                                ?: ""),
+                            onSave = { newDesc ->
+                                onSaveRoamingMonsterEdit(index, monster, newDesc)
+                            },
+                            onCancel = onDismissEditPopup,
+                            onDescriptionChange = onUpdateDescriptionText
+                        )
+                    }
+                }
+
+                else -> {}
+            }
+        }
+    }
     Scaffold(
         modifier = modifier.semantics { testTagsAsResourceId = true },
         topBar = {
@@ -314,7 +407,7 @@ fun DungeonScreen(
 
 @Composable
 fun RoomCardItem(
-    room: externius.rdmg.models.RoomDescription,
+    room: RoomDescription,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -501,7 +594,7 @@ fun DungeonScreenLoadedPreview() {
         isLoading = false,
         loadedDungeon = listOf(listOf(dummyTile, dummyTile), listOf(dummyTile, dummyTile)),
         loadedRoomDescription = listOf(
-            externius.rdmg.models.RoomDescription(
+            RoomDescription(
                 name = "Room #1",
                 treasure = "100 GP",
                 monster = "2 Goblins",
@@ -509,7 +602,7 @@ fun DungeonScreenLoadedPreview() {
             )
         ),
         loadedTrapDescription = listOf(
-            externius.rdmg.models.TrapDescription("Trap #1", "Poison dart trap")
+            TrapDescription("Trap #1", "Poison dart trap")
         )
     )
     DungeonScreen(

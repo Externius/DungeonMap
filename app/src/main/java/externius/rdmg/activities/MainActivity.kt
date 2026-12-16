@@ -16,10 +16,6 @@ import externius.rdmg.R
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.helpers.IntentExtras
 import externius.rdmg.helpers.ThemeHelper
-import externius.rdmg.ui.dialogs.ComposeDialogHandle
-import externius.rdmg.ui.dialogs.LoadDungeonsDialog
-import externius.rdmg.ui.dialogs.ThemeSelectionContent
-import externius.rdmg.ui.dialogs.showComposeDialog
 import externius.rdmg.ui.screens.MainFormState
 import externius.rdmg.ui.screens.MainScreen
 import externius.rdmg.ui.screens.toBundle
@@ -31,7 +27,6 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
-    private var composeDialogHandle: ComposeDialogHandle? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -47,15 +42,41 @@ class MainActivity : ComponentActivity() {
         setContent {
             DungeonMapTheme {
                 val formState by viewModel.formState.collectAsState()
+                val summaries by viewModel.dungeonSummaries.collectAsState(initial = emptyList())
+                val themeFlow = remember { ThemeHelper.getSavedThemeModeFlow(this@MainActivity) }
+                val currentThemeMode by themeFlow.collectAsState(initial = ThemeHelper.MODE_SYSTEM)
+
                 MainScreen(
                     formState = formState,
                     onFormStateChange = viewModel::updateFormState,
                     onGenerateClick = { generateDungeon(viewModel.formState.value) },
-                    onLoadClick = { showLoadDialog() },
-                    onThemeToggleClick = { showThemeSelectionDialog() },
                     onAboutClick = {
                         val about = Intent(this@MainActivity, AboutActivity::class.java)
                         startActivity(about)
+                    },
+                    dungeonSummaries = summaries,
+                    currentThemeMode = currentThemeMode,
+                    onDeleteAllDungeons = {
+                        viewModel.deleteAllDungeons()
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.all_deleted),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    onDeleteDungeon = { id ->
+                        viewModel.deleteDungeon(id)
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.selected_deleted),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    onSelectDungeon = { id -> getSelectedDungeon(id) },
+                    onThemeSelected = { newMode ->
+                        lifecycleScope.launch {
+                            ThemeHelper.setThemeMode(this@MainActivity, newMode)
+                        }
                     },
                 )
             }
@@ -66,46 +87,6 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         val text = viewModel.formState.value.monsterType
         outState.putString(IntentExtras.EXTRA_MONSTER_TYPE, text)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        dismissLoadDialog()
-    }
-
-    private fun dismissLoadDialog() {
-        composeDialogHandle?.dismiss()
-        composeDialogHandle = null
-    }
-
-    private fun showLoadDialog() {
-        dismissLoadDialog()
-        composeDialogHandle = showComposeDialog(
-            onDismissRequest = { dismissLoadDialog() },
-        ) {
-            val summaries by viewModel.dungeonSummaries.collectAsState(initial = emptyList())
-            LoadDungeonsDialog(
-                summaries = summaries,
-                onDismiss = { dismissLoadDialog() },
-                onDeleteAllConfirm = {
-                    viewModel.deleteAllDungeons()
-                    Toast.makeText(
-                        this@MainActivity,
-                        getString(R.string.all_deleted),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                },
-                onDeleteSingleConfirm = { id ->
-                    viewModel.deleteDungeon(id)
-                    Toast.makeText(
-                        this@MainActivity,
-                        getString(R.string.selected_deleted),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                },
-                onItemClick = { (id) -> getSelectedDungeon(id) },
-            )
-        }
     }
 
     private fun getSelectedDungeon(id: Long) {
@@ -122,7 +103,6 @@ class MainActivity : ComponentActivity() {
             putExtras(viewModel.formState.value.toBundle(dungeonId = dungeon.id))
         }
         startActivity(intent)
-        dismissLoadDialog()
     }
 
     private fun generateDungeon(formState: MainFormState) {
@@ -130,26 +110,5 @@ class MainActivity : ComponentActivity() {
             putExtras(formState.toBundle())
         }
         startActivity(intent)
-    }
-
-    private fun showThemeSelectionDialog() {
-        dismissLoadDialog()
-        composeDialogHandle = showComposeDialog(
-            onDismissRequest = { dismissLoadDialog() },
-        ) {
-            val themeFlow =
-                remember(this@MainActivity) { ThemeHelper.getSavedThemeModeFlow(this@MainActivity) }
-            val themeMode by themeFlow.collectAsState(initial = ThemeHelper.MODE_SYSTEM)
-            ThemeSelectionContent(
-                currentThemeMode = themeMode,
-                onDismiss = { dismissLoadDialog() },
-                onThemeSelected = { newMode ->
-                    lifecycleScope.launch {
-                        ThemeHelper.setThemeMode(this@MainActivity, newMode)
-                    }
-                    dismissLoadDialog()
-                },
-            )
-        }
     }
 }
