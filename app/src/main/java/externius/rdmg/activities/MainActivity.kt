@@ -1,114 +1,119 @@
 package externius.rdmg.activities
 
-import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import dagger.hilt.android.AndroidEntryPoint
 import externius.rdmg.R
-import externius.rdmg.database.DungeonEntity
-import externius.rdmg.helpers.IntentExtras
 import externius.rdmg.helpers.ThemeHelper
-import externius.rdmg.ui.screens.MainFormState
+import externius.rdmg.navigation.Screen
+import externius.rdmg.ui.screens.AboutScreen
+import externius.rdmg.ui.screens.DungeonDestination
 import externius.rdmg.ui.screens.MainScreen
-import externius.rdmg.ui.screens.toBundle
 import externius.rdmg.ui.theme.DungeonMapTheme
+import externius.rdmg.viewmodels.DungeonViewModel
 import externius.rdmg.viewmodels.MainViewModel
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: MainViewModel by viewModels()
+    private val mainViewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        if (savedInstanceState != null) {
-            val monsterType = savedInstanceState.getString(IntentExtras.EXTRA_MONSTER_TYPE)
-            if (monsterType != null) {
-                viewModel.updateFormState { it.copy(monsterType = monsterType) }
-            }
-        }
-
         setContent {
-            DungeonMapTheme {
-                val formState by viewModel.formState.collectAsState()
-                val summaries by viewModel.dungeonSummaries.collectAsState(initial = emptyList())
-                val themeFlow = remember { ThemeHelper.getSavedThemeModeFlow(this@MainActivity) }
-                val currentThemeMode by themeFlow.collectAsState(initial = ThemeHelper.MODE_SYSTEM)
+            val themeFlow = remember { ThemeHelper.getSavedThemeModeFlow(this@MainActivity) }
+            val currentThemeMode by themeFlow.collectAsState(initial = ThemeHelper.MODE_SYSTEM)
 
-                MainScreen(
-                    formState = formState,
-                    onFormStateChange = viewModel::updateFormState,
-                    onGenerateClick = { generateDungeon(viewModel.formState.value) },
-                    onAboutClick = {
-                        val about = Intent(this@MainActivity, AboutActivity::class.java)
-                        startActivity(about)
-                    },
-                    dungeonSummaries = summaries,
-                    currentThemeMode = currentThemeMode,
-                    onDeleteAllDungeons = {
-                        viewModel.deleteAllDungeons()
-                        Toast.makeText(
-                            this@MainActivity,
-                            getString(R.string.all_deleted),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                    onDeleteDungeon = { id ->
-                        viewModel.deleteDungeon(id)
-                        Toast.makeText(
-                            this@MainActivity,
-                            getString(R.string.selected_deleted),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                    onSelectDungeon = { id -> getSelectedDungeon(id) },
-                    onThemeSelected = { newMode ->
-                        lifecycleScope.launch {
-                            ThemeHelper.setThemeMode(this@MainActivity, newMode)
-                        }
-                    },
-                )
+            DungeonMapTheme(themeMode = currentThemeMode) {
+                val navController = rememberNavController()
+                val formState by mainViewModel.formState.collectAsState()
+                val summaries by mainViewModel.dungeonSummaries.collectAsState(initial = emptyList())
+
+                NavHost(
+                    navController = navController,
+                    startDestination = Screen.Main,
+                    enterTransition = { EnterTransition.None },
+                    exitTransition = { ExitTransition.None },
+                    popEnterTransition = { EnterTransition.None },
+                    popExitTransition = { ExitTransition.None },
+                ) {
+                    composable<Screen.Main> {
+                        MainScreen(
+                            formState = formState,
+                            onFormStateChange = mainViewModel::updateFormState,
+                            onGenerateClick = {
+                                navController.navigate(Screen.Dungeon(dungeonId = -1L))
+                            },
+                            onAboutClick = {
+                                navController.navigate(Screen.About)
+                            },
+                            dungeonSummaries = summaries,
+                            currentThemeMode = currentThemeMode,
+                            onDeleteAllDungeons = {
+                                mainViewModel.deleteAllDungeons()
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.all_deleted),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                            onDeleteDungeon = { id ->
+                                mainViewModel.deleteDungeon(id)
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    getString(R.string.selected_deleted),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                            onSelectDungeon = { id ->
+                                navController.navigate(Screen.Dungeon(dungeonId = id))
+                            },
+                            onThemeSelected = { newMode ->
+                                lifecycleScope.launch {
+                                    ThemeHelper.setThemeMode(this@MainActivity, newMode)
+                                }
+                            }
+                        )
+                    }
+
+                    composable<Screen.Dungeon> { backStackEntry ->
+                        val (dungeonId) = backStackEntry.toRoute<Screen.Dungeon>()
+                        val dungeonViewModel: DungeonViewModel = hiltViewModel()
+                        DungeonDestination(
+                            dungeonId = dungeonId,
+                            mainFormState = formState,
+                            viewModel = dungeonViewModel,
+                            onBackClick = { navController.popBackStack() },
+                        )
+                    }
+
+                    composable<Screen.About> {
+                        AboutScreen(
+                            onBackClick = { navController.popBackStack() },
+                        )
+                    }
+                }
             }
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        val text = viewModel.formState.value.monsterType
-        outState.putString(IntentExtras.EXTRA_MONSTER_TYPE, text)
-    }
 
-    private fun getSelectedDungeon(id: Long) {
-        lifecycleScope.launch {
-            viewModel.getDungeonById(id)?.let { entity ->
-                loadDungeon(entity)
-            }
-        }
-    }
-
-    private fun loadDungeon(dungeon: DungeonEntity) {
-        viewModel.setFromEntity(dungeon)
-        val intent = Intent(this, DungeonActivity::class.java).apply {
-            putExtras(viewModel.formState.value.toBundle(dungeonId = dungeon.id))
-        }
-        startActivity(intent)
-    }
-
-    private fun generateDungeon(formState: MainFormState) {
-        val intent = Intent(this, DungeonActivity::class.java).apply {
-            putExtras(formState.toBundle())
-        }
-        startActivity(intent)
-    }
 }

@@ -46,10 +46,6 @@ class MainViewModel @Inject constructor(
         _formState.value = state
     }
 
-    fun updateFormState(update: (MainFormState) -> MainFormState) {
-        _formState.update(update)
-    }
-
     fun setFromEntity(dungeon: DungeonEntity) {
         _formState.update { current ->
             current.copy(
@@ -85,7 +81,11 @@ class MainViewModel @Inject constructor(
     private fun formatMonsterType(value: String): String {
         if (value.isBlank()) return MonsterTypeDefaults.ANY
         if (value.equals(MonsterTypeDefaults.ANY, ignoreCase = true)) return MonsterTypeDefaults.ANY
-        if (value.equals(MonsterTypeDefaults.NONE, ignoreCase = true)) return MonsterTypeDefaults.NONE
+        if (value.equals(
+                MonsterTypeDefaults.NONE,
+                ignoreCase = true
+            )
+        ) return MonsterTypeDefaults.NONE
         return value.split(",")
             .joinToString(", ") { part ->
                 part.trim().split(" ").joinToString(" ") { word ->

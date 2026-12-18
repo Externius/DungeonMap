@@ -6,11 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import externius.rdmg.helpers.ThemeHelper
 
 private val LightColorScheme = lightColorScheme(
@@ -60,20 +56,13 @@ val ColorScheme.primaryDivider: Color
     get() = if (surface == DarkColorScheme.surface) Color(0xFF37474F) else Color(0xFFBDBDBD)
 
 @Composable
-fun isAppInDarkTheme(): Boolean {
-    val context = LocalContext.current
-    val themeFlow = remember(context) { ThemeHelper.getSavedThemeModeFlow(context) }
-    val themeMode by themeFlow.collectAsState(initial = ThemeHelper.MODE_SYSTEM)
-    return when (themeMode) {
+fun DungeonMapTheme(
+    themeMode: Int = ThemeHelper.MODE_SYSTEM,
+    darkTheme: Boolean = when (themeMode) {
         ThemeHelper.MODE_NIGHT -> true
         ThemeHelper.MODE_LIGHT -> false
         else -> isSystemInDarkTheme()
-    }
-}
-
-@Composable
-fun DungeonMapTheme(
-    darkTheme: Boolean = isAppInDarkTheme(),
+    },
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme

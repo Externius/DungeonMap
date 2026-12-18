@@ -1,7 +1,6 @@
 package externius.rdmg.viewmodels
 
 import android.app.Application
-import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -11,7 +10,6 @@ import externius.rdmg.database.AppDatabase
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.helpers.DungeonHelper
-import externius.rdmg.helpers.IntentExtras
 import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.EditPopupState
@@ -21,6 +19,7 @@ import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.enums.DungeonDifficulty
 import externius.rdmg.models.enums.DungeonSize
 import externius.rdmg.models.enums.Textures
+import externius.rdmg.ui.screens.MainFormState
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -65,10 +64,12 @@ class DungeonViewModelTest {
             Random(),
         )
         viewModel = DungeonViewModel(
+            context = application,
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = mainDispatcherRule.testDispatcher,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
         )
     }
 
@@ -81,11 +82,9 @@ class DungeonViewModelTest {
     fun testInitDungeonWithExistingIdLoadsFromDatabase() = runTest {
         val entity = createTestEntity()
         val id = dungeonDao.insert(entity)
-        val bundle = Bundle().apply {
-            putLong(IntentExtras.EXTRA_DUNGEON_ID, id)
-        }
 
-        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
+        viewModel.initDungeon(dungeonId = id, area = 500)
+        testScheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertEquals(id, state.dungeonId)
@@ -139,10 +138,12 @@ class DungeonViewModelTest {
     fun testRetainEditPopupStateInSavedStateHandle() {
         val savedStateHandle = SavedStateHandle()
         val testViewModel = DungeonViewModel(
+            context = application,
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = savedStateHandle,
             defaultDispatcher = mainDispatcherRule.testDispatcher,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
         )
 
         val roomPopupState = EditPopupState(
@@ -156,10 +157,12 @@ class DungeonViewModelTest {
         assertEquals(roomPopupState, testViewModel.editPopupState)
 
         var recreatedViewModel = DungeonViewModel(
+            context = application,
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = savedStateHandle,
             defaultDispatcher = mainDispatcherRule.testDispatcher,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
         )
         assertEquals(roomPopupState, recreatedViewModel.editPopupState)
 
@@ -170,47 +173,32 @@ class DungeonViewModelTest {
         )
         testViewModel.editPopupState = trapPopupState
         recreatedViewModel = DungeonViewModel(
+            context = application,
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = savedStateHandle,
             defaultDispatcher = mainDispatcherRule.testDispatcher,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
         )
         assertEquals(trapPopupState, recreatedViewModel.editPopupState)
     }
 
     @Test
-    fun testInitDungeonParsesExtrasAndGeneratesNewDungeon() = runTest {
-        val bundle = Bundle().apply {
-            putString(IntentExtras.EXTRA_DUNGEON_DIFFICULTY, "Hard")
-            putString(IntentExtras.EXTRA_DUNGEON_SIZE, "Medium")
-            putString(IntentExtras.EXTRA_CORRIDORS, YesNoOptions.YES)
-        }
+    fun testInitDungeonParsesFormStateAndGeneratesNewDungeon() = runTest {
+        val formState = MainFormState(
+            dungeonDifficulty = DungeonDifficulty.Hard,
+            dungeonSize = DungeonSize.Medium,
+            corridors = YesNoOptions.YES,
+        )
 
-        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
+        viewModel.initDungeon(formState = formState, area = 500)
+        testScheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertEquals(DungeonDifficulty.Hard, state.dungeonConfig.dungeonDifficultyEnum)
         assertEquals(DungeonSize.Medium, state.dungeonConfig.dungeonSizeEnum)
         assertTrue(state.dungeonConfig.hasCorridor)
         assertNotNull(state.loadedDungeon)
-    }
-
-    @Test
-    fun testInitDungeonHandlesNonStringBundleExtrasWithoutCrashing() = runTest {
-        val bundle = Bundle().apply {
-            putLong("SOME_LONG_KEY", 12345L)
-            putInt("SOME_INT_KEY", 42)
-            putBoolean("SOME_BOOL_KEY", true)
-            putString(IntentExtras.EXTRA_DUNGEON_DIFFICULTY, "Hard")
-        }
-
-        viewModel.initDungeon(bundle, jsonMonster = "", jsonTreasure = "", area = 500)
-
-        val state = viewModel.uiState.value
-        assertEquals("12345", state.dungeonConfig.rawExtras["SOME_LONG_KEY"])
-        assertEquals("42", state.dungeonConfig.rawExtras["SOME_INT_KEY"])
-        assertEquals("true", state.dungeonConfig.rawExtras["SOME_BOOL_KEY"])
-        assertEquals(DungeonDifficulty.Hard, state.dungeonConfig.dungeonDifficultyEnum)
     }
 
     @Test
@@ -249,7 +237,6 @@ class DungeonViewModelTest {
             (secondEvent as DungeonUiEvent.ShowToastRes).messageResId
         )
     }
-
 
     @Test
     fun testUpdateRoomDescriptionAtUpdatesStateAndClearsEditPopupState() = runTest {
@@ -305,11 +292,24 @@ class DungeonViewModelTest {
 
     @Test
     fun testInitDungeon_setsThemeInDungeonConfig() = runTest {
-        val bundle = Bundle().apply {
-            putString(IntentExtras.EXTRA_THEME, "Light")
-        }
-        viewModel.initDungeon(bundle, null, null, 100)
+        val formState = MainFormState(theme = "Light")
+        viewModel.initDungeon(formState = formState, area = 100)
+        testScheduler.advanceUntilIdle()
         val state = viewModel.uiState.value
+        assertEquals("light", state.dungeonConfig.theme)
+    }
+
+    @Test
+    fun testInitDungeonWithExistingIdPreservesThemeFromFormState() = runTest {
+        val entity = createTestEntity()
+        val id = dungeonDao.insert(entity)
+        val formState = MainFormState(theme = "Light")
+
+        viewModel.initDungeon(dungeonId = id, formState = formState, area = 500)
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(id, state.dungeonId)
         assertEquals("light", state.dungeonConfig.theme)
     }
 
