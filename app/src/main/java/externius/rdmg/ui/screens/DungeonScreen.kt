@@ -192,7 +192,7 @@ fun DungeonScreen(
             )
         }
     ) { innerPadding ->
-        if (uiState.loadedDungeon == null) {
+        if (uiState.isLoading && uiState.loadedDungeon == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -215,7 +215,7 @@ fun DungeonScreen(
                         .padding(bottom = 32.dp, start = 16.dp, end = 16.dp)
                 )
             }
-        } else {
+        } else if (uiState.loadedDungeon != null) {
             val descriptionItems = remember(
                 uiState.loadedRoomDescription,
                 uiState.loadedTrapDescription,
@@ -401,6 +401,12 @@ fun DungeonScreen(
                     }
                 }
             }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
         }
     }
 }

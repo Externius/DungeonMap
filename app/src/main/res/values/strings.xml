@@ -33,7 +33,6 @@
         You can find the source code at GitHub: \n https://github.com/externius/DungeonMap\n\n
         There is a Web version here: \n https://dungeonmap.info/\n\n
     </string>
-    <string name="title_activity_settings">Generated Dungeon</string>
     <string name="monster_type">Monster type: </string>
     <string-array name="monster_type_array">
         <item>Aberration</item>
@@ -161,6 +160,11 @@
     <string name="no_saved_dungeons">No saved dungeons</string>
     <string name="select_monster_type">Select monster type</string>
     <string name="dungeon_entry">Dungeon Entry</string>
+    <string name="trap_details_section">Trap Details</string>
+    <string name="door_details_section">Door Details</string>
+    <string name="location_details_section">Location</string>
+    <string name="monster_details_section">Monster Details</string>
+    <string name="entry_location_details">Starting entry point of the dungeon.</string>
     <string name="dungeon_updated">Dungeon updated</string>
     <string name="dungeon_update_error">Something went wrong during the update</string>
     <string name="dungeon_saved">Dungeon saved</string>

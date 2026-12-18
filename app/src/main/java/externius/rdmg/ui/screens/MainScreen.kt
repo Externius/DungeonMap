@@ -1,6 +1,5 @@
 package externius.rdmg.ui.screens
 
-import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import externius.rdmg.R
 import externius.rdmg.database.DungeonSummary
-import externius.rdmg.helpers.IntentExtras
 import externius.rdmg.helpers.MonsterTypeDefaults
 import externius.rdmg.helpers.ThemeHelper
 import externius.rdmg.helpers.YesNoOptions
@@ -67,8 +65,8 @@ import externius.rdmg.models.enums.TreasureValue
 import externius.rdmg.ui.dialogs.LoadDungeonsDialog
 import externius.rdmg.ui.dialogs.MonsterTypeContent
 import externius.rdmg.ui.dialogs.ThemeSelectionContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import externius.rdmg.ui.theme.buttonTextColor
-import externius.rdmg.ui.theme.isAppInDarkTheme
 import externius.rdmg.ui.theme.primaryAccent
 import externius.rdmg.ui.theme.primaryDivider
 
@@ -99,24 +97,6 @@ data class MainFormState(
         )
 }
 
-fun MainFormState.toBundle(dungeonId: Long = -1L): Bundle = Bundle().apply {
-    putLong(IntentExtras.EXTRA_DUNGEON_ID, dungeonId)
-    putString(IntentExtras.EXTRA_DUNGEON_DIFFICULTY, dungeonDifficulty.name)
-    putString(IntentExtras.EXTRA_PARTY_LEVEL, partyLevel)
-    putString(IntentExtras.EXTRA_PARTY_SIZE, partySize)
-    putString(IntentExtras.EXTRA_TREASURE_VALUE, treasureValue.name)
-    putString(IntentExtras.EXTRA_ITEMS_RARITY, itemsRarity.displayName)
-    putString(IntentExtras.EXTRA_DUNGEON_SIZE, dungeonSize.name)
-    putString(IntentExtras.EXTRA_ROOM_DENSITY, roomDensity.name)
-    putString(IntentExtras.EXTRA_ROOM_SIZE, roomSize.name)
-    putString(IntentExtras.EXTRA_TRAPS, traps.name)
-    putString(IntentExtras.EXTRA_CORRIDORS, corridors)
-    putString(IntentExtras.EXTRA_MONSTER_TYPE, monsterType)
-    putString(IntentExtras.EXTRA_DEAD_ENDS, deadEnds)
-    putString(IntentExtras.EXTRA_ROAMING_MONSTERS, roamingMonsters.name)
-    putString(IntentExtras.EXTRA_THEME, theme)
-}
-
 @Composable
 fun MainScreen(
     formState: MainFormState,
@@ -130,8 +110,6 @@ fun MainScreen(
     onDeleteDungeon: (Long) -> Unit = {},
     onSelectDungeon: (Long) -> Unit = {},
     onThemeSelected: (Int) -> Unit = {},
-    onLoadClick: (() -> Unit)? = null,
-    onThemeToggleClick: (() -> Unit)? = null,
 ) {
     val monsterTypeArray = stringArrayResource(R.array.monster_type_array)
     val monsterTypeList = remember(monsterTypeArray) { monsterTypeArray.toList() }
@@ -239,7 +217,12 @@ fun MainScreen(
     }
 
     val aboutDescription = stringResource(R.string.title_activity_about)
-    val isDarkTheme = isAppInDarkTheme()
+    val isSystemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (currentThemeMode) {
+        ThemeHelper.MODE_NIGHT -> true
+        ThemeHelper.MODE_LIGHT -> false
+        else -> isSystemDark
+    }
     val themeIconRes = if (isDarkTheme) R.drawable.ic_light_mode else R.drawable.ic_night_mode
 
     Scaffold(
@@ -250,7 +233,6 @@ fun MainScreen(
                 actions = {
                     IconButton(onClick = {
                         showThemeDialog = true
-                        onThemeToggleClick?.invoke()
                     }) {
                         Icon(
                             painter = painterResource(themeIconRes),
@@ -304,7 +286,6 @@ fun MainScreen(
                     Button(
                         onClick = {
                             showLoadDialog = true
-                            onLoadClick?.invoke()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -687,8 +668,6 @@ fun MainScreenPreview() {
         formState = MainFormState(),
         onFormStateChange = {},
         onGenerateClick = {},
-        onLoadClick = {},
-        onThemeToggleClick = {},
         onAboutClick = {},
     )
 }

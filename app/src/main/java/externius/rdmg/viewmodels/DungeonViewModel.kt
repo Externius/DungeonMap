@@ -1,20 +1,23 @@
 package externius.rdmg.viewmodels
 
-import android.os.Bundle
+import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import externius.rdmg.R
 import externius.rdmg.core.Dungeon
 import externius.rdmg.core.DungeonNoCorridor
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.di.DefaultDispatcher
+import externius.rdmg.di.IoDispatcher
 import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.helpers.ExportManager
-import externius.rdmg.helpers.IntentExtras
+import externius.rdmg.helpers.JsonResourceLoader
 import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.DungeonGenerationResult
 import externius.rdmg.models.DungeonTile
@@ -30,6 +33,7 @@ import externius.rdmg.models.enums.RoomDensity
 import externius.rdmg.models.enums.RoomSize
 import externius.rdmg.models.enums.TrapFrequency
 import externius.rdmg.models.enums.TreasureValue
+import externius.rdmg.ui.screens.MainFormState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +46,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import android.database.sqlite.SQLiteConstraintException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -67,7 +70,6 @@ data class DungeonConfig(
     val theme: String? = null,
     val jsonMonster: String? = null,
     val jsonTreasure: String? = null,
-    val rawExtras: Map<String, String> = emptyMap(),
 ) {
     val dungeonDifficulty: Int get() = dungeonDifficultyEnum.index
     val dungeonSize: Int get() = dungeonSizeEnum.gridValue
@@ -77,6 +79,63 @@ data class DungeonConfig(
     val roamingMonsters: Int get() = roamingMonsterFrequencyEnum.percentValue
     val treasureValue: Double get() = treasureValueEnum.multiplier
     val itemsRarity: Int get() = itemRarityEnum.level
+}
+
+fun MainFormState.toDungeonConfig(
+    jsonMonster: String? = null,
+    jsonTreasure: String? = null,
+): DungeonConfig {
+    return DungeonConfig(
+        dungeonDifficultyEnum = dungeonDifficulty,
+        dungeonSizeEnum = dungeonSize,
+        roomDensityEnum = roomDensity,
+        roomSizeEnum = roomSize,
+        trapFrequencyEnum = traps,
+        roamingMonsterFrequencyEnum = roamingMonsters,
+        treasureValueEnum = treasureValue,
+        itemRarityEnum = itemsRarity,
+        hasCorridor = isCorridorsYes,
+        hasDeadEnds = YesNoOptions.parse(deadEnds),
+        partyLevel = partyLevel.toIntOrNull() ?: 1,
+        partySize = partySize.toIntOrNull() ?: 4,
+        monsterType = monsterType.takeIf { it.isNotBlank() }?.lowercase(),
+        theme = theme.takeIf { it.isNotBlank() }?.lowercase(),
+        jsonMonster = jsonMonster,
+        jsonTreasure = jsonTreasure,
+    )
+}
+
+fun DungeonEntity.toDungeonConfig(
+    jsonMonster: String? = null,
+    jsonTreasure: String? = null,
+    fallbackTheme: String? = null,
+): DungeonConfig {
+    return DungeonConfig(
+        dungeonDifficultyEnum = dungeonDifficulty?.let { DungeonDifficulty.fromString(it) }
+            ?: DungeonDifficulty.Medium,
+        dungeonSizeEnum = dungeonSize?.let { DungeonSize.fromString(it) }
+            ?: DungeonSize.Small,
+        roomDensityEnum = roomDensity?.let { RoomDensity.fromString(it) }
+            ?: RoomDensity.Low,
+        roomSizeEnum = roomSize?.let { RoomSize.fromString(it) }
+            ?: RoomSize.Small,
+        trapFrequencyEnum = traps?.let { TrapFrequency.fromString(it) }
+            ?: TrapFrequency.None,
+        roamingMonsterFrequencyEnum = roamingMonsters?.let { RoamingMonsterFrequency.fromString(it) }
+            ?: RoamingMonsterFrequency.None,
+        treasureValueEnum = treasureValue?.let { TreasureValue.fromString(it) }
+            ?: TreasureValue.Standard,
+        itemRarityEnum = itemsRarity?.let { ItemRarity.fromString(it) }
+            ?: ItemRarity.Rare,
+        hasCorridor = corridors?.let { YesNoOptions.parse(it) } ?: false,
+        hasDeadEnds = deadEnds?.let { YesNoOptions.parse(it) } ?: false,
+        partyLevel = partyLevel?.toIntOrNull() ?: 1,
+        partySize = partySize?.toIntOrNull() ?: 4,
+        monsterType = monsterType?.takeIf { it.isNotBlank() }?.lowercase(),
+        theme = fallbackTheme?.takeIf { it.isNotBlank() }?.lowercase(),
+        jsonMonster = jsonMonster,
+        jsonTreasure = jsonTreasure,
+    )
 }
 
 data class DungeonUiState(
@@ -100,10 +159,12 @@ sealed interface DungeonUiEvent {
 
 @HiltViewModel
 class DungeonViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val dungeonDao: DungeonDao,
     private val dungeonHelper: DungeonHelper,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -156,117 +217,73 @@ class DungeonViewModel @Inject constructor(
         }
 
     fun initDungeon(
-        extras: Bundle?,
-        jsonMonster: String?,
-        jsonTreasure: String?,
-        area: Int
+        dungeonId: Long = -1L,
+        formState: MainFormState? = null,
+        area: Int = 1000,
     ) {
+        if (_uiState.value.loadedDungeon != null && _uiState.value.dungeonId == dungeonId) {
+            return
+        }
+        if (dungeonId == -1L) {
+            val syncConfig = formState?.toDungeonConfig() ?: DungeonConfig()
+            _uiState.update { it.copy(dungeonConfig = syncConfig, isLoading = true) }
+        }
         viewModelScope.launch {
-            val config = parseConfig(extras, jsonMonster, jsonTreasure)
-            val id = when {
-                extras == null -> -1L
-                extras.containsKey(IntentExtras.EXTRA_DUNGEON_ID) -> extras.getLong(
-                    IntentExtras.EXTRA_DUNGEON_ID,
-                    -1L
-                )
-
-                else -> -1L
+            val jsonMonster = withContext(ioDispatcher) {
+                JsonResourceLoader.loadFromRawRes(context, R.raw.monsters)
             }
-
-            _uiState.update { it.copy(dungeonConfig = config) }
-
-            if (id != -1L) {
-                if (_uiState.value.loadedDungeon == null) {
-                    val entity = dungeonDao.getDungeonById(id)
-                    if (entity != null) {
-                        _uiState.update {
-                            it.copy(
-                                dungeonId = id,
-                                loadedEntity = entity,
-                                loadedDungeon = entity.loadedDungeon,
-                                loadedRoomDescription = entity.loadedRoomDescription,
-                                loadedTrapDescription = entity.loadedTrapDescription,
-                                loadedRoamingMonsterDescription = entity.loadedRoamingMonsters,
-                            )
-                        }
+            val jsonTreasure = withContext(ioDispatcher) {
+                JsonResourceLoader.loadFromRawRes(context, R.raw.treasures)
+            }
+            if (dungeonId != -1L) {
+                val entity = dungeonDao.getDungeonById(dungeonId)
+                if (entity != null) {
+                    val config = entity.toDungeonConfig(
+                        jsonMonster,
+                        jsonTreasure,
+                        fallbackTheme = formState?.theme
+                    )
+                    _uiState.update {
+                        it.copy(
+                            dungeonId = dungeonId,
+                            loadedEntity = entity,
+                            loadedDungeon = entity.loadedDungeon,
+                            loadedRoomDescription = entity.loadedRoomDescription,
+                            loadedTrapDescription = entity.loadedTrapDescription,
+                            loadedRoamingMonsterDescription = entity.loadedRoamingMonsters,
+                            dungeonConfig = config,
+                            isLoading = false,
+                        )
                     }
+                } else {
+                    _uiState.update { it.copy(isLoading = false) }
+                    _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.selected_deleted))
                 }
             } else {
-                if (_uiState.value.loadedDungeon == null) {
-                    generateDungeonInternal(config, area)
-                }
+                val config = formState?.toDungeonConfig(jsonMonster, jsonTreasure)
+                    ?: DungeonConfig(jsonMonster = jsonMonster, jsonTreasure = jsonTreasure)
+                _uiState.update { it.copy(dungeonConfig = config) }
+                generateDungeonInternal(config, area, showLoading = true)
             }
         }
-    }
-
-    private fun parseConfig(
-        extras: Bundle?,
-        jsonMonster: String?,
-        jsonTreasure: String?
-    ): DungeonConfig {
-        if (extras == null) {
-            return DungeonConfig(jsonMonster = jsonMonster, jsonTreasure = jsonTreasure)
-        }
-        val rawMap = mutableMapOf<String, String>()
-        for (key in extras.keySet()) {
-            @Suppress("DEPRECATION")
-            extras[key]?.toString()?.let { rawMap[key] = it }
-        }
-
-        val mt = extras.getString(IntentExtras.EXTRA_MONSTER_TYPE)
-        val th = extras.getString(IntentExtras.EXTRA_THEME)
-        val diffEnum =
-            DungeonDifficulty.fromString(extras.getString(IntentExtras.EXTRA_DUNGEON_DIFFICULTY))
-        val sizeEnum = DungeonSize.fromString(extras.getString(IntentExtras.EXTRA_DUNGEON_SIZE))
-        val densityEnum = RoomDensity.fromString(extras.getString(IntentExtras.EXTRA_ROOM_DENSITY))
-        val roomSizeEnum = RoomSize.fromString(extras.getString(IntentExtras.EXTRA_ROOM_SIZE))
-        val trapEnum = TrapFrequency.fromString(extras.getString(IntentExtras.EXTRA_TRAPS))
-        val deadEnds = setBooleans(extras.getString(IntentExtras.EXTRA_DEAD_ENDS))
-        val corridors = setBooleans(extras.getString(IntentExtras.EXTRA_CORRIDORS))
-        val pSize = extras.getString(IntentExtras.EXTRA_PARTY_SIZE)?.toIntOrNull() ?: 4
-        val pLevel = extras.getString(IntentExtras.EXTRA_PARTY_LEVEL)?.toIntOrNull() ?: 1
-        val treasureEnum =
-            TreasureValue.fromString(extras.getString(IntentExtras.EXTRA_TREASURE_VALUE))
-        val itemRarityEnum =
-            ItemRarity.fromString(extras.getString(IntentExtras.EXTRA_ITEMS_RARITY))
-        val roamingEnum =
-            RoamingMonsterFrequency.fromString(extras.getString(IntentExtras.EXTRA_ROAMING_MONSTERS))
-
-        return DungeonConfig(
-            dungeonDifficultyEnum = diffEnum,
-            dungeonSizeEnum = sizeEnum,
-            roomDensityEnum = densityEnum,
-            roomSizeEnum = roomSizeEnum,
-            trapFrequencyEnum = trapEnum,
-            roamingMonsterFrequencyEnum = roamingEnum,
-            treasureValueEnum = treasureEnum,
-            itemRarityEnum = itemRarityEnum,
-            hasCorridor = corridors,
-            hasDeadEnds = deadEnds,
-            partyLevel = pLevel,
-            partySize = pSize,
-            monsterType = mt?.takeIf { it.isNotBlank() }?.lowercase(),
-            theme = th?.takeIf { it.isNotBlank() }?.lowercase(),
-            jsonMonster = jsonMonster,
-            jsonTreasure = jsonTreasure,
-            rawExtras = rawMap
-        )
-    }
-
-    private fun setBooleans(input: String?): Boolean {
-        return YesNoOptions.parse(input)
     }
 
     fun generateDungeon(area: Int) {
         viewModelScope.launch {
             editPopupState = null
-            generateDungeonInternal(_uiState.value.dungeonConfig, area)
+            generateDungeonInternal(_uiState.value.dungeonConfig, area, showLoading = false)
         }
     }
 
-    private suspend fun generateDungeonInternal(config: DungeonConfig, area: Int) {
+    private suspend fun generateDungeonInternal(
+        config: DungeonConfig,
+        area: Int,
+        showLoading: Boolean = true,
+    ) {
         val validArea = area.takeIf { it > 0 } ?: 1000
-        _uiState.update { it.copy(isLoading = true) }
+        if (showLoading) {
+            _uiState.update { it.copy(isLoading = true) }
+        }
         try {
             withContext(defaultDispatcher) {
                 val params = dungeonHelper.createParams(
@@ -354,33 +371,25 @@ class DungeonViewModel @Inject constructor(
             } else {
                 val createdTime = getFormattedUtcCreatedTime()
                 val config = state.dungeonConfig
-                val raw = config.rawExtras
                 val newEntity = DungeonEntity(
                     dungeonName = "Dungeon_${getFormattedDungeonNameDate()}",
                     loadedDungeon = state.loadedDungeon ?: emptyList(),
                     loadedRoomDescription = state.loadedRoomDescription,
                     loadedTrapDescription = state.loadedTrapDescription,
                     loadedRoamingMonsters = state.loadedRoamingMonsterDescription,
-                    dungeonDifficulty = raw[IntentExtras.EXTRA_DUNGEON_DIFFICULTY]
-                        ?: config.dungeonDifficultyEnum.name,
-                    partyLevel = raw[IntentExtras.EXTRA_PARTY_LEVEL]
-                        ?: config.partyLevel.toString(),
-                    partySize = raw[IntentExtras.EXTRA_PARTY_SIZE] ?: config.partySize.toString(),
-                    treasureValue = raw[IntentExtras.EXTRA_TREASURE_VALUE]
-                        ?: config.treasureValueEnum.name,
-                    itemsRarity = raw[IntentExtras.EXTRA_ITEMS_RARITY]
-                        ?: config.itemRarityEnum.name,
-                    dungeonSize = raw[IntentExtras.EXTRA_DUNGEON_SIZE]
-                        ?: config.dungeonSizeEnum.name,
-                    roomDensity = raw[IntentExtras.EXTRA_ROOM_DENSITY]
-                        ?: config.roomDensityEnum.name,
-                    roomSize = raw[IntentExtras.EXTRA_ROOM_SIZE] ?: config.roomSizeEnum.name,
-                    traps = raw[IntentExtras.EXTRA_TRAPS] ?: config.trapFrequencyEnum.name,
+                    dungeonDifficulty = config.dungeonDifficultyEnum.name,
+                    partyLevel = config.partyLevel.toString(),
+                    partySize = config.partySize.toString(),
+                    treasureValue = config.treasureValueEnum.name,
+                    itemsRarity = config.itemRarityEnum.name,
+                    dungeonSize = config.dungeonSizeEnum.name,
+                    roomDensity = config.roomDensityEnum.name,
+                    roomSize = config.roomSizeEnum.name,
+                    traps = config.trapFrequencyEnum.name,
                     corridors = YesNoOptions.toDbString(config.hasCorridor),
                     monsterType = config.monsterType,
                     deadEnds = YesNoOptions.toDbString(config.hasDeadEnds),
-                    roamingMonsters = raw[IntentExtras.EXTRA_ROAMING_MONSTERS]
-                        ?: config.roamingMonsterFrequencyEnum.name,
+                    roamingMonsters = config.roamingMonsterFrequencyEnum.name,
                     dungeonCreated = createdTime
                 )
                 try {
