@@ -46,11 +46,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 import javax.inject.Inject
 
 data class DungeonConfig(
@@ -434,15 +434,15 @@ class DungeonViewModel @Inject constructor(
     }
 
     private fun getFormattedUtcCreatedTime(): String {
-        return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }.format(Date())
+        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+            .withZone(ZoneOffset.UTC)
+            .format(Instant.now())
     }
 
     private fun getFormattedDungeonNameDate(): String {
-        val c = Calendar.getInstance()
-        val dateFormat = SimpleDateFormat("yyyy_MM_dd HH:mm:ss", Locale.ENGLISH)
-        return dateFormat.format(c.time)
+        return DateTimeFormatter.ofPattern("yyyy_MM_dd HH:mm:ss", Locale.ENGLISH)
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.now())
     }
 
     fun updateRoomDescriptionAt(index: Int, room: RoomDescription) {

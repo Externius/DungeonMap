@@ -38,12 +38,10 @@ object ExportManager {
     }
 
     fun isStorageWritableAndHasSpace(context: Context): Boolean {
-        val state = Environment.getExternalStorageState()
-        val isMounted = Environment.MEDIA_MOUNTED == state
+        val isMounted = Environment.MEDIA_MOUNTED == Environment.getExternalStorageState()
         val storageDir = context.getExternalFilesDir(null) ?: context.filesDir
         val freeBytes = storageDir.freeSpace.takeIf { it > 0 } ?: context.filesDir.freeSpace
-        val spaceMb = freeBytes / 1024 / 1024
-        return isMounted && storageDir.canWrite() && spaceMb > 1
+        return isMounted && storageDir.canWrite() && (freeBytes >= 1_048_576L)
     }
 
     fun exportDungeon(
