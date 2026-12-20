@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -122,6 +123,48 @@ class MainViewModelTest {
         assertEquals(YesNoOptions.YES, formState.corridors)
         assertEquals(YesNoOptions.NO, formState.deadEnds)
         assertEquals("Aberration, Beast", formState.monsterType)
+    }
+
+    @Test
+    fun testSelectDungeon_loadsEntityAndInvokesCallback() = runTest {
+        var id: Long = -1L
+        withContext(Dispatchers.IO) {
+            dungeonDao.deleteAll()
+            id = dungeonDao.insert(
+                createTestEntity("Dungeon Select Unique").copy(
+                    partyLevel = "10",
+                    partySize = "6"
+                )
+            )
+        }
+        val entityInDb = dungeonDao.getDungeonById(id)
+        assertNotNull("Entity should exist in DB", entityInDb)
+
+        var callbackInvoked = false
+        val job = viewModel.selectDungeon(id) {
+            callbackInvoked = true
+        }
+        job.join()
+
+        val formState = viewModel.formState.value
+        assertEquals("10", formState.partyLevel)
+        assertEquals("6", formState.partySize)
+        assertTrue(callbackInvoked)
+    }
+
+    @Test
+    fun testSelectDungeon_nonExistentId_doesNotInvokeCallback() = runTest {
+        withContext(Dispatchers.IO) {
+            dungeonDao.deleteAll()
+        }
+
+        var callbackInvoked = false
+        val job = viewModel.selectDungeon(9999L) {
+            callbackInvoked = true
+        }
+        job.join()
+
+        assertFalse(callbackInvoked)
     }
 
     private fun createTestEntity(
