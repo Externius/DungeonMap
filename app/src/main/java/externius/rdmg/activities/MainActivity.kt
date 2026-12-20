@@ -84,7 +84,11 @@ class MainActivity : ComponentActivity() {
                                 ).show()
                             },
                             onSelectDungeon = { id ->
-                                navController.navigate(Screen.Dungeon(dungeonId = id))
+                                mainViewModel.selectDungeon(id) {
+                                    navController.navigate(Screen.Dungeon(dungeonId = id)) {
+                                        launchSingleTop = true
+                                    }
+                                }
                             },
                             onThemeSelected = { newMode ->
                                 lifecycleScope.launch {

@@ -7,6 +7,7 @@ import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.database.DungeonSummary
 import externius.rdmg.ui.screens.MainFormState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -106,6 +107,14 @@ class MainViewModel @Inject constructor(
             dungeonDao.deleteAll()
         }
     }
+
+    fun selectDungeon(id: Long, onSelected: () -> Unit = {}): Job =
+        viewModelScope.launch {
+            getDungeonById(id)?.let { entity ->
+                setFromEntity(entity)
+                onSelected()
+            }
+        }
 
     suspend fun getDungeonById(id: Long): DungeonEntity? = dungeonDao.getDungeonById(id)
 }
