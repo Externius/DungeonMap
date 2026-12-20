@@ -5,6 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import externius.rdmg.models.DungeonTile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -12,6 +15,40 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class DungeonMapViewTest {
+
+    @Test
+    fun testBitmapCacheHandlesInvalidInputsGracefully() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertNull(BitmapCache.getBitmap(null, 1))
+        assertNull(BitmapCache.getBitmap(context, 0))
+        assertNull(BitmapCache.getBitmap(context, -1))
+    }
+
+    @Test
+    fun testBitmapCacheCachesAndClears() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bitmap1 = BitmapCache.getBitmap(context, externius.rdmg.R.drawable.corridor_dark)
+        val bitmap2 = BitmapCache.getBitmap(context, externius.rdmg.R.drawable.corridor_dark)
+        assertSame(bitmap1, bitmap2)
+
+        BitmapCache.clear()
+        val bitmap3 = BitmapCache.getBitmap(context, externius.rdmg.R.drawable.corridor_dark)
+        // Decoded again after clear
+        assertEquals(bitmap1?.width, bitmap3?.width)
+    }
+
+    @Test
+    fun testThemeChangeTriggersBitmapReloadAndRenderCallback() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dungeonMapView = DungeonMapView(context)
+        var renderTriggered = false
+        dungeonMapView.onRenderTrigger = { renderTriggered = true }
+
+        dungeonMapView.theme = "light"
+
+        assertEquals("light", dungeonMapView.theme)
+        assertTrue(renderTriggered)
+    }
 
     @Test
     fun testLoadDungeonRecalculatesTileCoordinatesAndDimensions() {
@@ -89,8 +126,16 @@ class DungeonMapViewTest {
                 val expectedY = (i - 1) * newExpectedImgSize
                 assertEquals("Tile ($i, $j) x mismatch after resize", expectedX, tile.x)
                 assertEquals("Tile ($i, $j) y mismatch after resize", expectedY, tile.y)
-                assertEquals("Tile ($i, $j) width mismatch after resize", newExpectedImgSize, tile.width)
-                assertEquals("Tile ($i, $j) height mismatch after resize", newExpectedImgSize, tile.height)
+                assertEquals(
+                    "Tile ($i, $j) width mismatch after resize",
+                    newExpectedImgSize,
+                    tile.width
+                )
+                assertEquals(
+                    "Tile ($i, $j) height mismatch after resize",
+                    newExpectedImgSize,
+                    tile.height
+                )
             }
         }
     }

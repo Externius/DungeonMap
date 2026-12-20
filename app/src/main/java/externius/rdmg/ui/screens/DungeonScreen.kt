@@ -74,6 +74,7 @@ import externius.rdmg.ui.theme.striped
 import externius.rdmg.viewmodels.DungeonUiState
 import externius.rdmg.views.DungeonMapView
 import externius.rdmg.views.DungeonMapViewCanvas
+import externius.rdmg.views.rememberDungeonMapState
 
 @Composable
 fun DungeonScreen(
@@ -575,8 +576,7 @@ private fun formatHtmlText(rawText: String): AnnotatedString {
 @Preview(showBackground = true)
 @Composable
 fun DungeonScreenPreview() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val mapView = remember { DungeonMapView(context) }
+    val mapView = rememberDungeonMapState()
     DungeonScreen(
         uiState = DungeonUiState(),
         dungeonMapView = mapView,
@@ -593,8 +593,7 @@ fun DungeonScreenPreview() {
 @Preview(showBackground = true)
 @Composable
 fun DungeonScreenLoadedPreview() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val mapView = remember { DungeonMapView(context) }
+    val mapView = rememberDungeonMapState()
     val dummyTile = externius.rdmg.models.DungeonTile()
     val state = DungeonUiState(
         isLoading = false,
