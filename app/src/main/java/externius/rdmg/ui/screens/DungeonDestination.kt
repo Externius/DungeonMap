@@ -43,6 +43,7 @@ import externius.rdmg.ui.dialogs.stripTreasurePrefix
 import externius.rdmg.viewmodels.DungeonUiEvent
 import externius.rdmg.viewmodels.DungeonViewModel
 import externius.rdmg.views.DungeonMapView
+import externius.rdmg.views.rememberDungeonMapState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,12 +70,7 @@ fun DungeonDestination(
     var lastClickTime by remember { mutableLongStateOf(0L) }
     var detailsDialogState by remember { mutableStateOf<RoomDetailsState?>(null) }
 
-    val dungeonMapView = remember(context) { DungeonMapView(context) }
-    DisposableEffect(dungeonMapView) {
-        onDispose {
-            dungeonMapView.recycle()
-        }
-    }
+    val dungeonMapView = rememberDungeonMapState()
 
     val configuration = LocalConfiguration.current
     val area = remember(context, configuration) {

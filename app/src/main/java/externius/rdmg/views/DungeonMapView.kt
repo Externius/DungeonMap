@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,19 +34,58 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
-import kotlin.math.abs
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.graphics.withRotation
+import android.util.LruCache
 import externius.rdmg.R
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.enums.Textures
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
-class DungeonMapView(val context: Context) {
+object BitmapCache {
+    private val cache = LruCache<Int, Bitmap>(32)
+
+    @Volatile
+    private var lastConfigHash: Int = 0
+
+    @Synchronized
+    fun getBitmap(context: Context?, resId: Int): Bitmap? {
+        if (context == null || resId <= 0) return null
+        val configHash = context.resources.configuration.hashCode()
+        if (lastConfigHash != 0 && lastConfigHash != configHash) {
+            clear()
+        }
+        lastConfigHash = configHash
+
+        val cached = cache.get(resId)
+        if (cached != null && !cached.isRecycled) return cached
+
+        val bitmap = try {
+            BitmapFactory.decodeResource(context.resources, resId)
+        } catch (_: Exception) {
+            null
+        }
+        if (bitmap != null) {
+            cache.put(resId, bitmap)
+        }
+        return bitmap
+    }
+
+    @Synchronized
+    fun clear() {
+        cache.evictAll()
+        lastConfigHash = 0
+    }
+}
+
+class DungeonMapView(context: Context? = null) {
+
+    val context: Context? = context?.applicationContext
 
     private var marble: Bitmap? = null
     private var corridor: Bitmap? = null
@@ -62,6 +102,9 @@ class DungeonMapView(val context: Context) {
     private var roomEdge: Bitmap? = null
 
     var dungeonTiles: Array<Array<DungeonTile>>? = null
+    private var rawDungeonTiles: Any? = null
+    private var lastHasCorridor: Boolean = true
+
     private val paint = Paint()
     private val srcRect = Rect()
     private val dstRect = Rect()
@@ -74,9 +117,16 @@ class DungeonMapView(val context: Context) {
     var dungeonHeight: Int = 0
     var dungeonSize: Int = 0
     var theme: String? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                ensureBitmapsLoaded()
+                invalidate()
+            }
+        }
 
-    var scale: Float = 1f
-    var offset: Offset = Offset.Zero
+    var scale: Float by mutableFloatStateOf(1f)
+    var offset: Offset by mutableStateOf(Offset.Zero)
     var onRenderTrigger: (() -> Unit)? = null
     var onTileTap: ((x: Float, y: Float, isLongPress: Boolean) -> Unit)? = null
 
@@ -128,8 +178,21 @@ class DungeonMapView(val context: Context) {
         hasCorridor: Boolean,
         roamingMonsterDescription: List<RoamingMonsterDescription>
     ) {
-        val array = dungeonTiles.map { it.toTypedArray() }.toTypedArray()
-        loadDungeon(array, roomDescription, trapDescription, hasCorridor, roamingMonsterDescription)
+        val isNewDungeon = this.rawDungeonTiles !== dungeonTiles
+        this.rawDungeonTiles = dungeonTiles
+        val array = if (isNewDungeon || this.dungeonTiles == null) {
+            dungeonTiles.map { it.toTypedArray() }.toTypedArray()
+        } else {
+            this.dungeonTiles!!
+        }
+        loadDungeonInternal(
+            array,
+            roomDescription,
+            trapDescription,
+            hasCorridor,
+            roamingMonsterDescription,
+            resetTransform = isNewDungeon
+        )
     }
 
     fun loadDungeon(
@@ -139,12 +202,35 @@ class DungeonMapView(val context: Context) {
         hasCorridor: Boolean,
         roamingMonsterDescription: List<RoamingMonsterDescription>
     ) {
-        scale = 1f
-        offset = Offset.Zero
+        val isNewDungeon = this.dungeonTiles !== dungeonTiles
+        this.rawDungeonTiles = dungeonTiles
+        loadDungeonInternal(
+            dungeonTiles,
+            roomDescription,
+            trapDescription,
+            hasCorridor,
+            roamingMonsterDescription,
+            resetTransform = isNewDungeon
+        )
+    }
+
+    private fun loadDungeonInternal(
+        dungeonTiles: Array<Array<DungeonTile>>,
+        roomDescription: List<RoomDescription>,
+        trapDescription: List<TrapDescription>,
+        hasCorridor: Boolean,
+        roamingMonsterDescription: List<RoamingMonsterDescription>,
+        resetTransform: Boolean
+    ) {
+        if (resetTransform) {
+            scale = 1f
+            offset = Offset.Zero
+        }
         this.dungeonTiles = dungeonTiles
         this.roomDescription = roomDescription
         this.trapDescription = trapDescription
         this.roamingMonsterDescription = roamingMonsterDescription
+        this.lastHasCorridor = hasCorridor
 
         resize(dungeonTiles)
         setBitmaps(hasCorridor)
@@ -172,60 +258,44 @@ class DungeonMapView(val context: Context) {
         }
     }
 
-    private fun setPaint() {
-        paint.textSize = getFontSize(dungeonSize).toFloat()
+    private fun setPaint(contextOverride: Context? = null) {
+        paint.textSize = getFontSize(dungeonSize, contextOverride).toFloat()
     }
 
-    fun recycle() {
-        val bitmaps = listOf(
-            marble, corridor, room, roomEdge, door, doorLocked, doorTrapped,
-            ncDoor, ncDoorLocked, ncDoorTrapped, trap, roamingMonster, entry
-        )
-        for (b in bitmaps) {
-            if (b != null && !b.isRecycled) {
-                b.recycle()
-            }
+    fun ensureBitmapsLoaded(contextOverride: Context? = null) {
+        val ctx = contextOverride?.applicationContext ?: this.context
+        if (ctx != null) {
+            setBitmaps(lastHasCorridor, ctx)
+            setPaint(ctx)
         }
-        marble = null
-        corridor = null
-        room = null
-        roomEdge = null
-        door = null
-        doorLocked = null
-        doorTrapped = null
-        ncDoor = null
-        ncDoorLocked = null
-        ncDoorTrapped = null
-        trap = null
-        roamingMonster = null
-        entry = null
     }
 
-    private fun setBitmaps(hasCorridor: Boolean) {
-        recycle()
-        val res = context.resources
-        corridor = BitmapFactory.decodeResource(res, R.drawable.corridor_dark)
-        door = BitmapFactory.decodeResource(res, R.drawable.door_dark)
-        doorLocked = BitmapFactory.decodeResource(res, R.drawable.door_locked_dark)
-        doorTrapped = BitmapFactory.decodeResource(res, R.drawable.door_trapped_dark)
-        trap = BitmapFactory.decodeResource(res, R.drawable.trap_dark)
-        roamingMonster = BitmapFactory.decodeResource(res, R.drawable.monster_dark)
-        entry = BitmapFactory.decodeResource(res, R.drawable.entry_dark)
+    private fun setBitmaps(hasCorridor: Boolean, contextOverride: Context? = null) {
+        val ctx = contextOverride?.applicationContext ?: this.context
+        if (ctx == null) return
+
+        corridor = BitmapCache.getBitmap(ctx, R.drawable.corridor_dark)
+        door = BitmapCache.getBitmap(ctx, R.drawable.door_dark)
+        doorLocked = BitmapCache.getBitmap(ctx, R.drawable.door_locked_dark)
+        doorTrapped = BitmapCache.getBitmap(ctx, R.drawable.door_trapped_dark)
+        trap = BitmapCache.getBitmap(ctx, R.drawable.trap_dark)
+        roamingMonster = BitmapCache.getBitmap(ctx, R.drawable.monster_dark)
+        entry = BitmapCache.getBitmap(ctx, R.drawable.entry_dark)
         when (theme) {
             "light" -> setTheme(
-                hasCorridor, R.drawable.marble_light, R.drawable.room_edge_light,
+                ctx, hasCorridor, R.drawable.marble_light, R.drawable.room_edge_light,
                 R.drawable.room_light, R.drawable.nc_door_light, R.drawable.nc_door_locked_light,
                 R.drawable.nc_door_trapped_light
             )
 
             "minimal" -> setTheme(
-                hasCorridor, R.drawable.marble_white, R.drawable.marble_white,
+                ctx, hasCorridor, R.drawable.marble_white, R.drawable.marble_white,
                 R.drawable.room_white, R.drawable.nc_door_white, R.drawable.nc_door_locked_white,
                 R.drawable.nc_door_trapped_white
             )
 
             else -> setTheme(
-                hasCorridor, R.drawable.marble_dark, R.drawable.room_edge_dark,
+                ctx, hasCorridor, R.drawable.marble_dark, R.drawable.room_edge_dark,
                 R.drawable.room_dark, R.drawable.nc_door_dark, R.drawable.nc_door_locked_dark,
                 R.drawable.nc_door_trapped_dark
             )
@@ -233,6 +303,7 @@ class DungeonMapView(val context: Context) {
     }
 
     private fun setTheme(
+        ctx: Context,
         hasCorridor: Boolean,
         marbleID: Int,
         roomEdgeID: Int,
@@ -241,28 +312,30 @@ class DungeonMapView(val context: Context) {
         ncDoorLockedID: Int,
         ncDoorTrappedID: Int
     ) {
-        val res = context.resources
         roomEdge = if (hasCorridor) {
-            BitmapFactory.decodeResource(res, marbleID)
+            BitmapCache.getBitmap(ctx, marbleID)
         } else {
-            BitmapFactory.decodeResource(res, roomEdgeID)
+            BitmapCache.getBitmap(ctx, roomEdgeID)
         }
-        marble = BitmapFactory.decodeResource(res, marbleID)
-        room = BitmapFactory.decodeResource(res, roomID)
-        ncDoor = BitmapFactory.decodeResource(res, ncDoorID)
-        ncDoorLocked = BitmapFactory.decodeResource(res, ncDoorLockedID)
-        ncDoorTrapped = BitmapFactory.decodeResource(res, ncDoorTrappedID)
+        marble = BitmapCache.getBitmap(ctx, marbleID)
+        room = BitmapCache.getBitmap(ctx, roomID)
+        ncDoor = BitmapCache.getBitmap(ctx, ncDoorID)
+        ncDoorLocked = BitmapCache.getBitmap(ctx, ncDoorLockedID)
+        ncDoorTrapped = BitmapCache.getBitmap(ctx, ncDoorTrappedID)
     }
 
-    private fun getFontSize(dungeonSize: Int): Int {
-        val res = context.resources
-        return if (dungeonSize <= 15) {
-            res.getDimensionPixelSize(R.dimen.drawTextSmallFontSize)
-        } else if (dungeonSize <= 20) {
-            res.getDimensionPixelSize(R.dimen.drawTextMediumFontSize)
-        } else {
-            res.getDimensionPixelSize(R.dimen.drawTextLargeFontSize)
+    private fun getFontSize(dungeonSize: Int, contextOverride: Context? = null): Int {
+        val res = (contextOverride?.applicationContext ?: this.context)?.resources
+        if (res != null) {
+            return if (dungeonSize <= 15) {
+                res.getDimensionPixelSize(R.dimen.drawTextSmallFontSize)
+            } else if (dungeonSize <= 20) {
+                res.getDimensionPixelSize(R.dimen.drawTextMediumFontSize)
+            } else {
+                res.getDimensionPixelSize(R.dimen.drawTextLargeFontSize)
+            }
         }
+        return if (dungeonSize <= 15) 12 else if (dungeonSize <= 20) 14 else 16
     }
 
     fun drawTiles(canvas: Canvas) {
@@ -348,7 +421,7 @@ class DungeonMapView(val context: Context) {
     }
 
     private fun drawTileBitmap(canvas: Canvas, bitmap: Bitmap, tile: DungeonTile, degree: Int = 0) {
-        if (tile.width <= 0 || tile.height <= 0)
+        if (tile.width <= 0 || tile.height <= 0 || bitmap.isRecycled)
             return
         srcRect.set(0, 0, bitmap.width, bitmap.height)
         dstRect.set(tile.x, tile.y, tile.x + tile.width, tile.y + tile.height)
@@ -381,33 +454,39 @@ class DungeonMapView(val context: Context) {
 }
 
 @Composable
+fun rememberDungeonMapState(
+    context: Context = LocalContext.current
+): DungeonMapView {
+    val appContext = remember(context) { context.applicationContext }
+    return remember(appContext) { DungeonMapView(appContext) }
+}
+
+@Composable
 fun DungeonMapViewCanvas(
     dungeonMapView: DungeonMapView,
     modifier: Modifier = Modifier
 ) {
-    var scale by remember(dungeonMapView) { mutableFloatStateOf(dungeonMapView.scale) }
-    var offset by remember(dungeonMapView) { mutableStateOf(dungeonMapView.offset) }
+    val context = LocalContext.current
+    SideEffect {
+        dungeonMapView.ensureBitmapsLoaded(context)
+    }
 
     fun updateTransform(zoomChange: Float, panChange: Offset) {
-        val newScale = (scale * zoomChange).coerceIn(1f, 5f)
+        val newScale = (dungeonMapView.scale * zoomChange).coerceIn(1f, 5f)
         val w = dungeonMapView.dungeonWidth.toFloat().takeIf { it > 0f } ?: 1000f
         val h = dungeonMapView.dungeonHeight.toFloat().takeIf { it > 0f } ?: 1000f
         val maxOffsetX = ((w * (newScale - 1f)) / 2f).coerceAtLeast(0f)
         val maxOffsetY = ((h * (newScale - 1f)) / 2f).coerceAtLeast(0f)
-        val newOffsetX = (offset.x + panChange.x).coerceIn(-maxOffsetX, maxOffsetX)
-        val newOffsetY = (offset.y + panChange.y).coerceIn(-maxOffsetY, maxOffsetY)
-        scale = newScale
-        offset = Offset(newOffsetX, newOffsetY)
-        dungeonMapView.scale = scale
-        dungeonMapView.offset = offset
+        val newOffsetX = (dungeonMapView.offset.x + panChange.x).coerceIn(-maxOffsetX, maxOffsetX)
+        val newOffsetY = (dungeonMapView.offset.y + panChange.y).coerceIn(-maxOffsetY, maxOffsetY)
+        dungeonMapView.scale = newScale
+        dungeonMapView.offset = Offset(newOffsetX, newOffsetY)
     }
 
     var renderState by remember { mutableIntStateOf(0) }
 
     DisposableEffect(dungeonMapView) {
         dungeonMapView.onRenderTrigger = {
-            scale = dungeonMapView.scale
-            offset = dungeonMapView.offset
             renderState++
         }
         onDispose {
@@ -492,7 +571,7 @@ fun DungeonMapViewCanvas(
                                 val pointerCount = currentEvent.changes.size
 
                                 val isZooming = zoomChange != 1f || pointerCount > 1
-                                val isZoomedIn = scale > 1.01f
+                                val isZoomedIn = dungeonMapView.scale > 1.01f
 
                                 if (isZooming || isZoomedIn) {
                                     updateTransform(zoomChange, panChange)
@@ -515,12 +594,12 @@ fun DungeonMapViewCanvas(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer(
-                    scaleX = scale,
-                    scaleY = scale,
-                    translationX = offset.x,
-                    translationY = offset.y
-                )
+                .graphicsLayer {
+                    scaleX = dungeonMapView.scale
+                    scaleY = dungeonMapView.scale
+                    translationX = dungeonMapView.offset.x
+                    translationY = dungeonMapView.offset.y
+                }
         ) {
             if (renderState >= 0) {
                 dungeonMapView.drawTiles(drawContext.canvas.nativeCanvas)
@@ -532,7 +611,6 @@ fun DungeonMapViewCanvas(
 @Preview(showBackground = true)
 @Composable
 fun DungeonMapViewCanvasPreview() {
-    val context = LocalContext.current
-    val mapView = remember { DungeonMapView(context) }
+    val mapView = rememberDungeonMapState()
     DungeonMapViewCanvas(dungeonMapView = mapView)
 }
