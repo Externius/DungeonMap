@@ -313,6 +313,54 @@ class DungeonViewModelTest {
         assertEquals("light", state.dungeonConfig.theme)
     }
 
+    @Test
+    fun testInitDungeonRetainsLoadedDungeonOnOrientationChange() = runTest {
+        val entity = createTestEntity()
+        val id = dungeonDao.insert(entity)
+
+        // 1. Initial load from database
+        viewModel.initDungeon(dungeonId = id, area = 500)
+        testScheduler.advanceUntilIdle()
+        assertEquals(id, viewModel.uiState.value.dungeonId)
+
+        // 2. User generates a new dungeon while viewing saved dungeon
+        viewModel.generateDungeon(area = 500)
+        testScheduler.advanceUntilIdle()
+        val generatedTiles = viewModel.uiState.value.loadedDungeon
+        assertEquals(-1L, viewModel.uiState.value.dungeonId)
+
+        // 3. Screen rotates: initDungeon is called again with the original route parameter dungeonId = id
+        viewModel.initDungeon(dungeonId = id, area = 500)
+        testScheduler.advanceUntilIdle()
+
+        // 4. Verify that the generated dungeon is retained and NOT overwritten by DB reload
+        assertEquals(generatedTiles, viewModel.uiState.value.loadedDungeon)
+        assertEquals(-1L, viewModel.uiState.value.dungeonId)
+    }
+
+    @Test
+    fun testInitDungeonRetainsSavedDungeonOnOrientationChange() = runTest {
+        // 1. Generate a new dungeon (route dungeonId = -1L)
+        viewModel.initDungeon(dungeonId = -1L, area = 500)
+        testScheduler.advanceUntilIdle()
+        assertEquals(-1L, viewModel.uiState.value.dungeonId)
+        val initialTiles = viewModel.uiState.value.loadedDungeon
+
+        // 2. Save the dungeon
+        viewModel.saveData()
+        testScheduler.advanceUntilIdle()
+        val savedId = viewModel.uiState.value.dungeonId
+        assertTrue(savedId > 0)
+
+        // 3. Screen rotates: initDungeon is called again with the original route parameter dungeonId = -1L
+        viewModel.initDungeon(dungeonId = -1L, area = 500)
+        testScheduler.advanceUntilIdle()
+
+        // 4. Verify that the saved dungeon is retained and NOT replaced by a new generated dungeon
+        assertEquals(savedId, viewModel.uiState.value.dungeonId)
+        assertEquals(initialTiles, viewModel.uiState.value.loadedDungeon)
+    }
+
     private fun createTestEntity(
         name: String = "Database Test Dungeon",
         loadedDungeon: List<List<DungeonTile>> = listOf(listOf(DungeonTile(name.hashCode(), 0)))

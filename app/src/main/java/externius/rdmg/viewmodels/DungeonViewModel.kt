@@ -221,7 +221,7 @@ class DungeonViewModel @Inject constructor(
         formState: MainFormState? = null,
         area: Int = 1000,
     ) {
-        if (_uiState.value.loadedDungeon != null && _uiState.value.dungeonId == dungeonId) {
+        if (_uiState.value.loadedDungeon != null) {
             return
         }
         if (dungeonId == -1L) {
