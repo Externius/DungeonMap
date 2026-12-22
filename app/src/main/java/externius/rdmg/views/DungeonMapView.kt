@@ -143,6 +143,12 @@ class DungeonMapView(context: Context? = null) {
             dungeonTiles?.let { tiles ->
                 resize(tiles)
             }
+            val maxOffsetX = ((w * (scale - 1f)) / 2f).coerceAtLeast(0f)
+            val maxOffsetY = ((h * (scale - 1f)) / 2f).coerceAtLeast(0f)
+            offset = Offset(
+                offset.x.coerceIn(-maxOffsetX, maxOffsetX),
+                offset.y.coerceIn(-maxOffsetY, maxOffsetY)
+            )
             onRenderTrigger?.invoke()
         }
     }
@@ -243,15 +249,17 @@ class DungeonMapView(context: Context? = null) {
         if (size > 0) {
             dungeonSize = size
             if (dungeonWidth > 0 && dungeonHeight > 0) {
-                val imgSizeX = dungeonWidth / size
-                val imgSizeY = dungeonHeight / size
                 for (i in 1 until dungeonTiles.size - 1) {
+                    val tileY = ((i - 1) * dungeonHeight) / size
+                    val tileHeight = (i * dungeonHeight) / size - tileY
                     for (j in 1 until dungeonTiles[i].size - 1) {
+                        val tileX = ((j - 1) * dungeonWidth) / size
+                        val tileWidth = (j * dungeonWidth) / size - tileX
                         val tile = dungeonTiles[i][j]
-                        tile.x = (j - 1) * imgSizeX
-                        tile.y = (i - 1) * imgSizeY
-                        tile.width = imgSizeX
-                        tile.height = imgSizeY
+                        tile.x = tileX
+                        tile.y = tileY
+                        tile.width = tileWidth
+                        tile.height = tileHeight
                     }
                 }
             }
@@ -464,7 +472,7 @@ fun rememberDungeonMapState(
 @Composable
 fun DungeonMapViewCanvas(
     dungeonMapView: DungeonMapView,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     SideEffect {

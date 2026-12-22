@@ -242,10 +242,10 @@ fun DungeonScreen(
             ) {
                 val isLandscape = maxWidth > maxHeight
 
-                val buttonsContent: @Composable () -> Unit = {
+                val buttonsContent: @Composable (Modifier) -> Unit = { modifier ->
                     Surface(
                         color = MaterialTheme.colorScheme.primaryDivider,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = modifier,
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Column(
@@ -369,7 +369,7 @@ fun DungeonScreen(
                                     .aspectRatio(1f)
                                     .testTag("dungeonMap_view")
                             )
-                            buttonsContent()
+                            buttonsContent(Modifier.fillMaxWidth())
                         }
 
                         LazyColumn(
@@ -396,7 +396,7 @@ fun DungeonScreen(
                             )
                         }
                         item {
-                            buttonsContent()
+                            buttonsContent(Modifier.fillMaxWidth())
                         }
                         descriptionListContent()
                     }
