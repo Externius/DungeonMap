@@ -31,8 +31,11 @@ import externius.rdmg.models.enums.ItemRarity
 import externius.rdmg.models.enums.RoamingMonsterFrequency
 import externius.rdmg.models.enums.RoomDensity
 import externius.rdmg.models.enums.RoomSize
+import externius.rdmg.models.enums.Textures
 import externius.rdmg.models.enums.TrapFrequency
 import externius.rdmg.models.enums.TreasureValue
+import externius.rdmg.ui.dialogs.stripMonsterPrefix
+import externius.rdmg.ui.dialogs.stripTreasurePrefix
 import externius.rdmg.ui.screens.MainFormState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -212,9 +215,72 @@ class DungeonViewModel @Inject constructor(
             KEY_EDIT_POPUP_STATE,
         )
         set(value) {
-            savedStateHandle[KEY_EDIT_POPUP_STATE] = value
-            _uiState.update { it.copy(editPopupState = value) }
+            setEditPopupStateInternal(value)
         }
+
+    private fun setEditPopupStateInternal(popupState: EditPopupState?) {
+        savedStateHandle[KEY_EDIT_POPUP_STATE] = popupState
+        _uiState.update { it.copy(editPopupState = popupState) }
+    }
+
+    fun openEditPopup(index: Int, texture: Textures) {
+        val state = _uiState.value
+        val popupState = when (texture) {
+            Textures.ROOM -> {
+                val roomsList = state.loadedRoomDescription ?: return dismissEditPopup()
+                val room = roomsList.getOrNull(index) ?: return dismissEditPopup()
+                val initialMonster = (room.monster ?: "").stripMonsterPrefix()
+                val initialTreasure = (room.treasure ?: "").stripTreasurePrefix()
+                EditPopupState(
+                    index = index,
+                    texture = texture,
+                    monsterText = initialMonster,
+                    treasureText = initialTreasure,
+                )
+            }
+            Textures.TRAP -> {
+                val trapsList = state.loadedTrapDescription ?: return dismissEditPopup()
+                val trap = trapsList.getOrNull(index) ?: return dismissEditPopup()
+                val initialDesc = trap.description ?: ""
+                EditPopupState(
+                    index = index,
+                    texture = texture,
+                    descriptionText = initialDesc,
+                )
+            }
+            Textures.ROAMING_MONSTER -> {
+                val monstersList = state.loadedRoamingMonsterDescription ?: return dismissEditPopup()
+                val monster = monstersList.getOrNull(index) ?: return dismissEditPopup()
+                val initialDesc = monster.description ?: ""
+                EditPopupState(
+                    index = index,
+                    texture = texture,
+                    descriptionText = initialDesc,
+                )
+            }
+            else -> null
+        }
+        setEditPopupStateInternal(popupState)
+    }
+
+    fun dismissEditPopup() {
+        setEditPopupStateInternal(null)
+    }
+
+    fun updateEditPopupMonsterText(text: String) {
+        val current = _uiState.value.editPopupState ?: return
+        setEditPopupStateInternal(current.copy(monsterText = text))
+    }
+
+    fun updateEditPopupTreasureText(text: String) {
+        val current = _uiState.value.editPopupState ?: return
+        setEditPopupStateInternal(current.copy(treasureText = text))
+    }
+
+    fun updateEditPopupDescriptionText(text: String) {
+        val current = _uiState.value.editPopupState ?: return
+        setEditPopupStateInternal(current.copy(descriptionText = text))
+    }
 
     fun initDungeon(
         dungeonId: Long = -1L,
@@ -270,7 +336,7 @@ class DungeonViewModel @Inject constructor(
 
     fun generateDungeon(area: Int) {
         viewModelScope.launch {
-            editPopupState = null
+            dismissEditPopup()
             generateDungeonInternal(_uiState.value.dungeonConfig, area, showLoading = false)
         }
     }
