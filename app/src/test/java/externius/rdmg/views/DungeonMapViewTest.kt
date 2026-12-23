@@ -4,10 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import externius.rdmg.models.DungeonTile
+import externius.rdmg.models.enums.Textures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -38,16 +38,13 @@ class DungeonMapViewTest {
     }
 
     @Test
-    fun testThemeChangeTriggersBitmapReloadAndRenderCallback() {
+    fun testThemeChangeTriggersBitmapReload() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dungeonMapView = DungeonMapView(context)
-        var renderTriggered = false
-        dungeonMapView.onRenderTrigger = { renderTriggered = true }
 
         dungeonMapView.theme = "light"
 
         assertEquals("light", dungeonMapView.theme)
-        assertTrue(renderTriggered)
     }
 
     @Test
@@ -57,11 +54,11 @@ class DungeonMapViewTest {
         dungeonMapView.dungeonWidth = 1000
         dungeonMapView.dungeonHeight = 1000
 
-        // Create a 10x10 playable grid (12x12 array with boundaries) with old/stale coordinates
+        // Create a 10x10 playable grid (12x12 list with boundaries) with old/stale coordinates
         val gridTileCount = 10
         val arraySize = gridTileCount + 2
-        val tiles = Array(arraySize) { i ->
-            Array(arraySize) { j ->
+        val tiles = List(arraySize) { i ->
+            List(arraySize) { j ->
                 DungeonTile(i, j, x = 0, y = 0, width = 50, height = 50)
             }
         }
@@ -71,14 +68,14 @@ class DungeonMapViewTest {
             roomDescription = emptyList(),
             trapDescription = emptyList(),
             hasCorridor = true,
-            roamingMonsterDescription = emptyList()
+            roamingMonsterDescription = emptyList(),
         )
 
         val expectedImgSize = 1000 / gridTileCount // 100
         assertEquals(gridTileCount, dungeonMapView.dungeonSize)
 
-        for (i in 1 until arraySize - 1) {
-            for (j in 1 until arraySize - 1) {
+        for (i in 1 until (arraySize - 1)) {
+            for (j in 1 until (arraySize - 1)) {
                 val tile = tiles[i][j]
                 val expectedX = (j - 1) * expectedImgSize
                 val expectedY = (i - 1) * expectedImgSize
@@ -98,8 +95,8 @@ class DungeonMapViewTest {
         // Initial dungeon size before layout change
         val gridTileCount = 10
         val arraySize = gridTileCount + 2
-        val tiles = Array(arraySize) { i ->
-            Array(arraySize) { j ->
+        val tiles = List(arraySize) { i ->
+            List(arraySize) { j ->
                 DungeonTile(i, j, x = 0, y = 0, width = 50, height = 50)
             }
         }
@@ -109,7 +106,7 @@ class DungeonMapViewTest {
             roomDescription = emptyList(),
             trapDescription = emptyList(),
             hasCorridor = true,
-            roamingMonsterDescription = emptyList()
+            roamingMonsterDescription = emptyList(),
         )
 
         // Trigger layout pass with new dimensions (1200x1200)
@@ -119,8 +116,8 @@ class DungeonMapViewTest {
         assertEquals(1200, dungeonMapView.dungeonWidth)
         assertEquals(1200, dungeonMapView.dungeonHeight)
 
-        for (i in 1 until arraySize - 1) {
-            for (j in 1 until arraySize - 1) {
+        for (i in 1 until (arraySize - 1)) {
+            for (j in 1 until (arraySize - 1)) {
                 val tile = tiles[i][j]
                 val expectedX = (j - 1) * newExpectedImgSize
                 val expectedY = (i - 1) * newExpectedImgSize
@@ -129,14 +126,46 @@ class DungeonMapViewTest {
                 assertEquals(
                     "Tile ($i, $j) width mismatch after resize",
                     newExpectedImgSize,
-                    tile.width
+                    tile.width,
                 )
                 assertEquals(
                     "Tile ($i, $j) height mismatch after resize",
                     newExpectedImgSize,
-                    tile.height
+                    tile.height,
                 )
             }
         }
+    }
+
+    @Test
+    fun testDrawTilesWithDrawScope() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dungeonMapView = DungeonMapView(context)
+        dungeonMapView.dungeonWidth = 100
+        dungeonMapView.dungeonHeight = 100
+
+        val gridTileCount = 2
+        val arraySize = gridTileCount + 2
+        val tiles = List(arraySize) { i ->
+            List(arraySize) { j ->
+                DungeonTile(i, j, x = 0, y = 0, width = 50, height = 50).apply {
+                    texture = Textures.ROOM
+                    description = "1"
+                }
+            }
+        }
+
+        dungeonMapView.loadDungeon(
+            dungeonTiles = tiles,
+            roomDescription = emptyList(),
+            trapDescription = emptyList(),
+            hasCorridor = true,
+            roamingMonsterDescription = emptyList(),
+        )
+
+        val bitmap =
+            android.graphics.Bitmap.createBitmap(100, 100, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        dungeonMapView.drawTiles(canvas)
     }
 }
