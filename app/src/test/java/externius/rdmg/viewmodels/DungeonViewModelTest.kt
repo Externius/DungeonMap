@@ -291,6 +291,52 @@ class DungeonViewModelTest {
     }
 
     @Test
+    fun testOpenEditPopupUpdatesUiStateForRoom() = runTest {
+        val room = RoomDescription("Room 1", "Treasures: Gold", "Monsters: Orc", "Doors: N")
+        viewModel.loadedRoomDescription = listOf(room)
+
+        viewModel.openEditPopup(0, Textures.ROOM)
+
+        val popupState = viewModel.uiState.value.editPopupState
+        assertNotNull(popupState)
+        assertEquals(0, popupState?.index)
+        assertEquals(Textures.ROOM, popupState?.texture)
+        assertEquals("Orc", popupState?.monsterText)
+        assertEquals("Gold", popupState?.treasureText)
+    }
+
+    @Test
+    fun testOpenEditPopupUpdatesUiStateForTrap() = runTest {
+        val trap = TrapDescription("Trap #1", "Spike pit")
+        viewModel.loadedTrapDescription = listOf(trap)
+
+        viewModel.openEditPopup(0, Textures.TRAP)
+
+        val popupState = viewModel.uiState.value.editPopupState
+        assertNotNull(popupState)
+        assertEquals(0, popupState?.index)
+        assertEquals(Textures.TRAP, popupState?.texture)
+        assertEquals("Spike pit", popupState?.descriptionText)
+    }
+
+    @Test
+    fun testUpdateEditPopupTextFunctionsUpdateState() = runTest {
+        val room = RoomDescription("Room 1", "Treasures: Gold", "Monsters: Orc", "Doors: N")
+        viewModel.loadedRoomDescription = listOf(room)
+        viewModel.openEditPopup(0, Textures.ROOM)
+
+        viewModel.updateEditPopupMonsterText("Goblin")
+        viewModel.updateEditPopupTreasureText("Gems")
+
+        val popupState = viewModel.uiState.value.editPopupState
+        assertEquals("Goblin", popupState?.monsterText)
+        assertEquals("Gems", popupState?.treasureText)
+
+        viewModel.dismissEditPopup()
+        assertNull(viewModel.uiState.value.editPopupState)
+    }
+
+    @Test
     fun testInitDungeon_setsThemeInDungeonConfig() = runTest {
         val formState = MainFormState(theme = "Light")
         viewModel.initDungeon(formState = formState, area = 100)

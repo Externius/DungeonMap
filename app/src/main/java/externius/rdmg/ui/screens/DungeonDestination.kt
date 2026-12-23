@@ -32,7 +32,6 @@ import externius.rdmg.R
 import externius.rdmg.helpers.ExportManager
 import externius.rdmg.helpers.RoomPrefixes
 import externius.rdmg.models.DungeonTile
-import externius.rdmg.models.EditPopupState
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.RoomDetailsState
@@ -247,75 +246,6 @@ fun DungeonDestination(
             }
         }
 
-        fun editPopUp(index: Int, texture: Textures, restoredState: EditPopupState? = null) {
-            when (texture) {
-                Textures.ROOM -> {
-                    val roomsList = uiState.loadedRoomDescription ?: run {
-                        viewModel.editPopupState = null
-                        return
-                    }
-                    if ((index < 0) || (index >= roomsList.size)) {
-                        viewModel.editPopupState = null
-                        return
-                    }
-                    val room = roomsList[index]
-                    val initialMonster =
-                        restoredState?.monsterText ?: (room.monster ?: "").stripMonsterPrefix()
-                    val initialTreasure =
-                        restoredState?.treasureText ?: (room.treasure ?: "").stripTreasurePrefix()
-
-                    viewModel.editPopupState = EditPopupState(
-                        index = index,
-                        texture = texture,
-                        monsterText = initialMonster,
-                        treasureText = initialTreasure
-                    )
-                }
-
-                Textures.TRAP -> {
-                    val trapsList = uiState.loadedTrapDescription ?: run {
-                        viewModel.editPopupState = null
-                        return
-                    }
-                    if ((index < 0) || (index >= trapsList.size)) {
-                        viewModel.editPopupState = null
-                        return
-                    }
-                    val trap = trapsList[index]
-                    val initialDesc = restoredState?.descriptionText ?: (trap.description ?: "")
-
-                    viewModel.editPopupState = EditPopupState(
-                        index = index,
-                        texture = texture,
-                        descriptionText = initialDesc
-                    )
-                }
-
-                Textures.ROAMING_MONSTER -> {
-                    val monstersList = uiState.loadedRoamingMonsterDescription ?: run {
-                        viewModel.editPopupState = null
-                        return
-                    }
-                    if ((index < 0) || (index >= monstersList.size)) {
-                        viewModel.editPopupState = null
-                        return
-                    }
-                    val monster = monstersList[index]
-                    val initialDesc = restoredState?.descriptionText ?: (monster.description ?: "")
-
-                    viewModel.editPopupState = EditPopupState(
-                        index = index,
-                        texture = texture,
-                        descriptionText = initialDesc
-                    )
-                }
-
-                else -> {
-                    viewModel.editPopupState = null
-                }
-            }
-        }
-
         val currentUiState by rememberUpdatedState(uiState)
         val currentArea by rememberUpdatedState(area)
         val currentEntryTitle by rememberUpdatedState(entryTitle)
@@ -348,7 +278,7 @@ fun DungeonDestination(
 
                                 if (isLongPress) {
                                     when (texture) {
-                                        Textures.ROOM, Textures.TRAP, Textures.ROAMING_MONSTER -> editPopUp(
+                                        Textures.ROOM, Textures.TRAP, Textures.ROAMING_MONSTER -> viewModel.openEditPopup(
                                             index,
                                             texture
                                         )
@@ -505,11 +435,11 @@ fun DungeonDestination(
                 }
             },
             onItemLongClick = { index, texture ->
-                editPopUp(index, texture)
+                viewModel.openEditPopup(index, texture)
             },
             detailsDialogState = detailsDialogState,
             onDismissDetailsDialog = { detailsDialogState = null },
-            onDismissEditPopup = { viewModel.editPopupState = null },
+            onDismissEditPopup = { viewModel.dismissEditPopup() },
             onSaveRoomEdit = { index, room, monsters, treasures ->
                 val cleanMonsters = monsters.stripMonsterPrefix()
                 val cleanTreasures = treasures.stripTreasurePrefix()
@@ -519,30 +449,24 @@ fun DungeonDestination(
                     "${RoomPrefixes.PREFIX_MONSTERS} $cleanMonsters",
                     room.doors
                 )
-                viewModel.editPopupState = null
                 viewModel.updateRoomDescriptionAt(index, newRoom)
             },
             onSaveTrapEdit = { index, trap, newDesc ->
                 val newTrap = TrapDescription(trap.name, newDesc)
-                viewModel.editPopupState = null
                 viewModel.updateTrapDescriptionAt(index, newTrap)
             },
             onSaveRoamingMonsterEdit = { index, monster, newDesc ->
                 val newMonster = RoamingMonsterDescription(monster.name, newDesc)
-                viewModel.editPopupState = null
                 viewModel.updateRoamingMonsterDescriptionAt(index, newMonster)
             },
             onUpdateMonsterText = { text ->
-                viewModel.editPopupState =
-                    viewModel.editPopupState?.copy(monsterText = text)
+                viewModel.updateEditPopupMonsterText(text)
             },
             onUpdateTreasureText = { text ->
-                viewModel.editPopupState =
-                    viewModel.editPopupState?.copy(treasureText = text)
+                viewModel.updateEditPopupTreasureText(text)
             },
             onUpdateDescriptionText = { text ->
-                viewModel.editPopupState =
-                    viewModel.editPopupState?.copy(descriptionText = text)
+                viewModel.updateEditPopupDescriptionText(text)
             },
         )
     }
