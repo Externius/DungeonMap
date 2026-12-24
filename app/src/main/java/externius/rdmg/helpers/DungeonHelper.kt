@@ -16,7 +16,7 @@ import externius.rdmg.models.enums.DungeonDifficulty
 import externius.rdmg.models.enums.ItemRarity
 import externius.rdmg.models.enums.TreasureValue
 import kotlinx.serialization.json.Json
-import java.util.Random
+import kotlin.random.Random
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.floor
@@ -125,7 +125,7 @@ class DungeonHelper @Inject constructor(
 
     fun getRandomInt(min: Int, max: Int): Int {
         if (min >= max) return min
-        return random.nextInt(max - min) + min
+        return random.nextInt(min, max)
     }
 
     fun manhattan(dx: Int, dy: Int): Int {
@@ -232,5 +232,5 @@ object HelperModule {
 
     @Provides
     @Singleton
-    fun provideRandom(): Random = Random()
+    fun provideRandom(): Random = Random.Default
 }

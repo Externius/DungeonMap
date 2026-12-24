@@ -35,7 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
-import java.util.Random
+import kotlin.random.Random
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -61,7 +61,7 @@ class DungeonViewModelTest {
         dungeonDao = database.dungeonDao()
         dungeonHelper = DungeonHelper(
             Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
-            Random(),
+            Random.Default,
         )
         viewModel = DungeonViewModel(
             context = application,

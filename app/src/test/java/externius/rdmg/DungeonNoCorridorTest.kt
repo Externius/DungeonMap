@@ -10,7 +10,7 @@ import externius.rdmg.models.enums.ItemRarity
 import externius.rdmg.models.enums.Textures
 import externius.rdmg.models.enums.TreasureValue
 import kotlinx.serialization.json.Json
-import java.util.Random
+import kotlin.random.Random
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.equalTo
@@ -38,7 +38,7 @@ class DungeonNoCorridorTest {
     fun setup() {
         val helper = DungeonHelper(
             Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
-            Random()
+            Random.Default
         )
         params = helper.createParams(
             partyLevel = 1,

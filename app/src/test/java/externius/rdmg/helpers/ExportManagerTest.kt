@@ -26,16 +26,20 @@ class ExportManagerTest {
 
     @Test
     fun isStorageWritableAndHasSpace_returnsTrueInTestEnvironment() {
-        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val storageDir = context.getExternalFilesDir(null) ?: context.filesDir
+        ShadowEnvironment.setExternalStorageState(storageDir, Environment.MEDIA_MOUNTED)
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
         val result = ExportManager.isStorageWritableAndHasSpace(context)
         assertTrue(result)
     }
 
     @Test
     fun isStorageWritableAndHasSpace_returnsFalseWhenUnmounted() {
-        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_UNMOUNTED)
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val storageDir = context.getExternalFilesDir(null) ?: context.filesDir
+        ShadowEnvironment.setExternalStorageState(storageDir, Environment.MEDIA_UNMOUNTED)
+        ShadowEnvironment.setExternalStorageState(Environment.MEDIA_UNMOUNTED)
         val result = ExportManager.isStorageWritableAndHasSpace(context)
         org.junit.Assert.assertFalse(result)
     }

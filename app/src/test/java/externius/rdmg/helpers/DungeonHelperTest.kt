@@ -11,7 +11,7 @@ import externius.rdmg.models.enums.ItemRarity
 import externius.rdmg.models.enums.Textures
 import externius.rdmg.models.enums.TreasureValue
 import kotlinx.serialization.json.Json
-import java.util.Random
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -32,7 +32,7 @@ class DungeonHelperTest {
     fun setup() {
         helper = DungeonHelper(
             Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
-            Random()
+            Random.Default
         )
     }
 
@@ -73,7 +73,16 @@ class DungeonHelperTest {
 
     @Test
     fun testAddTrapDescriptionMultiple() {
-        val params = helper.createParams(1, 4, DungeonDifficulty.Medium, TreasureValue.Standard, ItemRarity.Rare, "any", null, null)
+        val params = helper.createParams(
+            1,
+            4,
+            DungeonDifficulty.Medium,
+            TreasureValue.Standard,
+            ItemRarity.Rare,
+            "any",
+            null,
+            null
+        )
         val dungeon = getTiles()
         val trapDescription = ArrayList<TrapDescription>()
         for (i in 0 until 3) {
@@ -91,7 +100,16 @@ class DungeonHelperTest {
 
     @Test
     fun testAddRoamingMonsterDescription() {
-        val params = helper.createParams(1, 4, DungeonDifficulty.Medium, TreasureValue.Standard, ItemRarity.Rare, "any", null, null)
+        val params = helper.createParams(
+            1,
+            4,
+            DungeonDifficulty.Medium,
+            TreasureValue.Standard,
+            ItemRarity.Rare,
+            "any",
+            null,
+            null
+        )
         val dungeon = getTiles()
         val roamingDescriptions = mutableListOf<RoamingMonsterDescription>()
         helper.addRoamingMonsterDescription(dungeon, 3, 3, roamingDescriptions, params)
@@ -101,7 +119,16 @@ class DungeonHelperTest {
 
     @Test
     fun testAddRoomDescription() {
-        val params = helper.createParams(1, 4, DungeonDifficulty.Medium, TreasureValue.Standard, ItemRarity.Rare, "any", null, null)
+        val params = helper.createParams(
+            1,
+            4,
+            DungeonDifficulty.Medium,
+            TreasureValue.Standard,
+            ItemRarity.Rare,
+            "any",
+            null,
+            null
+        )
         val dungeon = getTiles()
         val roomDescription = ArrayList<RoomDescription>()
         val doors = ArrayList<DungeonTile>()
@@ -116,7 +143,16 @@ class DungeonHelperTest {
 
     @Test
     fun testAddNCRoomDescription() {
-        val params = helper.createParams(1, 4, DungeonDifficulty.Medium, TreasureValue.Standard, ItemRarity.Rare, "any", null, null)
+        val params = helper.createParams(
+            1,
+            4,
+            DungeonDifficulty.Medium,
+            TreasureValue.Standard,
+            ItemRarity.Rare,
+            "any",
+            null,
+            null
+        )
         val dungeon = getTiles()
         val roomDescriptions = mutableListOf<RoomDescription>()
         helper.addNCRoomDescription(dungeon, 4, 4, roomDescriptions, "Door Info", params)
