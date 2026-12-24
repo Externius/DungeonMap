@@ -8,7 +8,7 @@ import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.enums.Textures
 import kotlinx.serialization.json.Json
-import java.util.Random
+import kotlin.random.Random
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -42,7 +42,7 @@ open class Dungeon(
     constructor() : this(
         dungeonHelper = DungeonHelper(
             Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
-            Random()
+            Random.Default
         )
     )
 
