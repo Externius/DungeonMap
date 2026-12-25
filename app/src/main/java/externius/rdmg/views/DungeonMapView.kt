@@ -3,8 +3,7 @@ package externius.rdmg.views
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Paint
-import android.util.LruCache
+import androidx.collection.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,7 +33,6 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -43,6 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
@@ -109,11 +111,15 @@ class DungeonMapView(context: Context? = null) {
     private var ncDoorLocked: ImageBitmap? = null
     private var ncDoorTrapped: ImageBitmap? = null
     private var roomEdge: ImageBitmap? = null
-    private val fallbackPaint = Paint().apply { isAntiAlias = true }
 
     private var cachedTextStyle: TextStyle? = null
     private var cachedTextStyleDungeonSize: Int = -1
     private var cachedDensity: Float = -1f
+
+    private var cachedFontFamilyResolver: FontFamily.Resolver? = null
+    private var fallbackTextMeasurer: TextMeasurer? = null
+    private var cachedTextMeasurerDensity: Float = -1f
+    private var cachedTextMeasurerLayoutDirection: LayoutDirection? = null
 
     var dungeonTiles: List<List<DungeonTile>>? by mutableStateOf(null)
     private var rawDungeonTiles: Any? = null
@@ -139,12 +145,6 @@ class DungeonMapView(context: Context? = null) {
     var scale: Float by mutableFloatStateOf(1f)
     var offset: Offset by mutableStateOf(Offset.Zero)
     var onTileTap: ((x: Float, y: Float, isLongPress: Boolean) -> Unit)? = null
-
-    fun layout(left: Int, top: Int, right: Int, bottom: Int) {
-        val w = right - left
-        val h = bottom - top
-        onSizeChanged(w, h)
-    }
 
     fun onSizeChanged(w: Int, h: Int) {
         if (w > 0 && h > 0) {
@@ -353,8 +353,7 @@ class DungeonMapView(context: Context? = null) {
             cachedDensity = currentDensity
             style
         }
-        val textPaint =
-            if (textMeasurer == null) fallbackPaint.apply { textSize = fontSizePx } else null
+        val effectiveTextMeasurer = textMeasurer ?: createTextMeasurer(drawScope)
 
         for (i in 1 until tiles.size - 1) {
             for (j in 1 until tiles[i].size - 1) {
@@ -392,8 +391,7 @@ class DungeonMapView(context: Context? = null) {
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.65).roundToLong().toFloat(),
                             textStyle = textStyle,
-                            textMeasurer = textMeasurer,
-                            fallbackPaint = textPaint
+                            textMeasurer = effectiveTextMeasurer
                         )
                     }
 
@@ -409,8 +407,7 @@ class DungeonMapView(context: Context? = null) {
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.5).roundToLong().toFloat(),
                             textStyle = textStyle,
-                            textMeasurer = textMeasurer,
-                            fallbackPaint = textPaint
+                            textMeasurer = effectiveTextMeasurer
                         )
                     }
 
@@ -422,8 +419,7 @@ class DungeonMapView(context: Context? = null) {
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.4).roundToLong().toFloat(),
                             textStyle = textStyle,
-                            textMeasurer = textMeasurer,
-                            fallbackPaint = textPaint
+                            textMeasurer = effectiveTextMeasurer
                         )
                     }
 
@@ -443,6 +439,33 @@ class DungeonMapView(context: Context? = null) {
                 }
             }
         }
+    }
+
+    private fun createTextMeasurer(drawScope: DrawScope): TextMeasurer? {
+        val ctx = context ?: return null
+        val currentDensity = drawScope.density
+        val currentLayoutDirection = drawScope.layoutDirection
+
+        if (fallbackTextMeasurer != null &&
+            cachedTextMeasurerDensity == currentDensity &&
+            cachedTextMeasurerLayoutDirection == currentLayoutDirection
+        ) {
+            return fallbackTextMeasurer
+        }
+
+        val resolver = cachedFontFamilyResolver ?: createFontFamilyResolver(ctx).also {
+            cachedFontFamilyResolver = it
+        }
+        val measurer = TextMeasurer(
+            defaultFontFamilyResolver = resolver,
+            defaultLocaleList = LocaleList(Locale("en")),
+            defaultDensity = drawScope,
+            defaultLayoutDirection = currentLayoutDirection
+        )
+        fallbackTextMeasurer = measurer
+        cachedTextMeasurerDensity = currentDensity
+        cachedTextMeasurerLayoutDirection = currentLayoutDirection
+        return measurer
     }
 
     private fun drawTileBitmap(
@@ -478,19 +501,14 @@ class DungeonMapView(context: Context? = null) {
         x: Float,
         y: Float,
         textStyle: TextStyle,
-        textMeasurer: TextMeasurer?,
-        fallbackPaint: Paint?
+        textMeasurer: TextMeasurer?
     ) {
-        if (text.isEmpty()) return
-        if (textMeasurer != null) {
-            val layoutResult = textMeasurer.measure(text = text, style = textStyle)
-            drawScope.drawText(
-                textLayoutResult = layoutResult,
-                topLeft = Offset(x, y - layoutResult.firstBaseline)
-            )
-        } else if (fallbackPaint != null) {
-            drawScope.drawContext.canvas.nativeCanvas.drawText(text, x, y, fallbackPaint)
-        }
+        if (text.isEmpty() || textMeasurer == null) return
+        val layoutResult = textMeasurer.measure(text = text, style = textStyle)
+        drawScope.drawText(
+            textLayoutResult = layoutResult,
+            topLeft = Offset(x, y - layoutResult.firstBaseline)
+        )
     }
 
     private fun getDegree(i: Int, j: Int): Int {
