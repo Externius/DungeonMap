@@ -110,7 +110,7 @@ class DungeonMapViewTest {
         )
 
         // Trigger layout pass with new dimensions (1200x1200)
-        dungeonMapView.layout(0, 0, 1200, 1200)
+        dungeonMapView.onSizeChanged(1200, 1200)
 
         val newExpectedImgSize = 1200 / gridTileCount // 120
         assertEquals(1200, dungeonMapView.dungeonWidth)
