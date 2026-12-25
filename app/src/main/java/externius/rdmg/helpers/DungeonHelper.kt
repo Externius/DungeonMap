@@ -224,11 +224,7 @@ object HelperModule {
 
     @Provides
     @Singleton
-    fun provideJson(): Json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
+    fun provideJson(): Json = externius.rdmg.database.RoomTypeConverters.defaultJson
 
     @Provides
     @Singleton

@@ -8,12 +8,15 @@ import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
 import kotlinx.serialization.json.Json
 
-class RoomTypeConverters {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
+class RoomTypeConverters(
+    private val json: Json = defaultJson,
+) {
+    companion object {
+        val defaultJson: Json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+            isLenient = true
+        }
     }
 
     @TypeConverter
@@ -42,7 +45,7 @@ class RoomTypeConverters {
                 Log.e(
                     "RoomTypeConverters",
                     "Failed to deserialize room descriptions",
-                    it
+                    it,
                 )
             }
             .getOrNull()
@@ -61,7 +64,7 @@ class RoomTypeConverters {
                 Log.e(
                     "RoomTypeConverters",
                     "Failed to deserialize trap descriptions",
-                    it
+                    it,
                 )
             }
             .getOrNull()
