@@ -1,6 +1,7 @@
 package externius.rdmg.di
 
 import android.content.Context
+import androidx.room.Room
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -17,7 +18,17 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
-        return AppDatabase.getInstance(context)
+        return Room.databaseBuilder(
+            context.applicationContext,
+            AppDatabase::class.java,
+            "dungeons.db"
+        )
+            .addMigrations(
+                AppDatabase.MIGRATION_1_4,
+                AppDatabase.MIGRATION_2_4,
+                AppDatabase.MIGRATION_3_4
+            )
+            .build()
     }
 
     @Provides

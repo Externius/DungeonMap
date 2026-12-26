@@ -2,7 +2,6 @@ package externius.rdmg.helpers
 
 import externius.rdmg.models.DungeonParams
 import externius.rdmg.models.Monster
-import kotlin.math.floor
 
 internal object Encounter {
     private const val BASE = "Monsters: "
@@ -105,7 +104,7 @@ internal object Encounter {
     ): String {
         val result = StringBuilder()
         result.append(BASE)
-        if (floor(Math.random() * 100) > 50) {
+        if (dungeonHelper.getRandomInt(0, 100) > 50) {
             result.append(addMonster(filteredMonsters, sumXP, dungeonHelper))
         } else {
             val x = dungeonHelper.getRandomInt(2, params.dungeonDifficulty.index + 3)
@@ -138,7 +137,7 @@ internal object Encounter {
         }
         val (filteredMonsters, sumXP) = initEncounter(params)
         val checkResult = checkPossible(filteredMonsters, sumXP)
-        return if (checkResult && floor(Math.random() * 100) <= params.monsterPercentage) {
+        return if (checkResult && dungeonHelper.getRandomInt(0, 100) <= params.monsterPercentage) {
             calcEncounter(filteredMonsters, sumXP, params, dungeonHelper)
         } else if (!checkResult) {
             BASE + NOT_SUITABLE

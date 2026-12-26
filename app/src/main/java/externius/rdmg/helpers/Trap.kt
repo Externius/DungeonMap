@@ -2,6 +2,17 @@ package externius.rdmg.helpers
 
 import externius.rdmg.models.enums.DungeonDifficulty
 
+private data class TrapTemplate(
+    val name: String,
+    val saveAttribute: String,
+    val spotDc: String,
+    val disableDc: String,
+    val disableSkill: String,
+    val hasAttackBonus: Boolean,
+    val damageType: String,
+    val condition: String = ""
+)
+
 internal object Trap {
     private val trapSeverity = arrayOf("Setback", "Dangerous", "Deadly")
     private val trapSave = intArrayOf(10, 12, 16, 21)
@@ -13,88 +24,74 @@ internal object Trap {
         intArrayOf(10, 18, 24)
     )
 
-    private val trapKind = arrayOf(
-        arrayOf(
-            "Collapsing Roof",
-            "Dexterity",
-            "10",
-            "15",
-            "Dexterity",
-            "false",
-            "bludgeoning",
-            ""
-        ),
-        arrayOf("Falling Net", "Strength", "10", "15", "Dexterity", "false", "", "restrained."),
-        arrayOf(
+    private val trapKind = listOf(
+        TrapTemplate("Collapsing Roof", "Dexterity", "10", "15", "Dexterity", false, "bludgeoning"),
+        TrapTemplate("Falling Net", "Strength", "10", "15", "Dexterity", false, "", "restrained."),
+        TrapTemplate(
             "Fire-Breathing Statue",
             "Dexterity",
             "15",
             "13",
             "Dispel Magic",
-            "false",
-            "fire",
-            ""
+            false,
+            "fire"
         ),
-        arrayOf("Spiked Pit", "Constitution", "15", "15", "Intelligence", "false", "piercing", ""),
-        arrayOf("Locking Pit", "Strength", "10", "15", "Intelligence", "false", "", "locked."),
-        arrayOf("Poison Darts", "Constitution", "15", "15", "Intelligence", "true", "poison", ""),
-        arrayOf("Poison Needle", "Constitution", "15", "15", "Dexterity", "false", "poison", ""),
-        arrayOf(
+        TrapTemplate("Spiked Pit", "Constitution", "15", "15", "Intelligence", false, "piercing"),
+        TrapTemplate("Locking Pit", "Strength", "10", "15", "Intelligence", false, "", "locked."),
+        TrapTemplate("Poison Darts", "Constitution", "15", "15", "Intelligence", true, "poison"),
+        TrapTemplate("Poison Needle", "Constitution", "15", "15", "Dexterity", false, "poison"),
+        TrapTemplate(
             "Rolling Sphere",
             "Dexterity",
             "15",
             "15",
             "Intelligence",
-            "false",
-            "bludgeoning",
-            ""
+            false,
+            "bludgeoning"
         )
     )
 
-    private val trapDoorKind = arrayOf(
-        arrayOf("Fire trap", "Dexterity", "10", "15", "Intelligence", "false", "fire", ""),
-        arrayOf(
+    private val trapDoorKind = listOf(
+        TrapTemplate("Fire trap", "Dexterity", "10", "15", "Intelligence", false, "fire"),
+        TrapTemplate(
             "Lock Covered in Dragon Bile",
             "Constitution",
             "10",
             "15",
             "Intelligence",
-            "false",
-            "poison",
-            ""
+            false,
+            "poison"
         ),
-        arrayOf("Hail of Needles", "Dexterity", "15", "13", "Dexterity", "false", "piercing", ""),
-        arrayOf(
+        TrapTemplate("Hail of Needles", "Dexterity", "15", "13", "Dexterity", false, "piercing"),
+        TrapTemplate(
             "Stone Blocks from Ceiling",
             "Dexterity",
             "15",
             "15",
             "Intelligence",
-            "true",
-            "bludgeoning",
-            ""
+            true,
+            "bludgeoning"
         ),
-        arrayOf(
+        TrapTemplate(
             "Doorknob Smeared with Contact Poison",
             "Constitution",
             "15",
             "10",
             "Intelligence",
-            "false",
-            "poison",
-            ""
+            false,
+            "poison"
         ),
-        arrayOf("Poison Darts", "Constitution", "15", "15", "Intelligence", "true", "poison", ""),
-        arrayOf("Poison Needle", "Constitution", "15", "15", "Dexterity", "false", "poison", ""),
-        arrayOf("Energy Drain", "Constitution", "15", "15", "Dispel Magic", "false", "necrotic", "")
+        TrapTemplate("Poison Darts", "Constitution", "15", "15", "Intelligence", true, "poison"),
+        TrapTemplate("Poison Needle", "Constitution", "15", "15", "Dexterity", false, "poison"),
+        TrapTemplate("Energy Drain", "Constitution", "15", "15", "Dispel Magic", false, "necrotic")
     )
 
     private fun getTrapAttackBonus(
-        trap: Array<String>,
+        trap: TrapTemplate,
         trapDanger: Int,
         dungeonHelper: DungeonHelper
     ): String {
-        return if (trap[5].toBoolean()) {
+        return if (trap.hasAttackBonus) {
             val min = trapAttackBonus[trapDanger]
             val max = trapAttackBonus[trapDanger + 1]
             ", (attack bonus +" + dungeonHelper.getRandomInt(min, max) + ")."
@@ -148,25 +145,25 @@ internal object Trap {
         } else {
             trapKind[dungeonHelper.getRandomInt(0, trapKind.size)]
         }
-        return if (trap[6].isNotEmpty()) {
-            "${trap[0]} [${trapSeverity[trapDanger]}]: DC ${trap[2]} to spot, DC ${trap[3]} to disable (${trap[4]}), DC ${
+        return if (trap.damageType.isNotEmpty()) {
+            "${trap.name} [${trapSeverity[trapDanger]}]: DC ${trap.spotDc} to spot, DC ${trap.disableDc} to disable (${trap.disableSkill}), DC ${
                 getTrapSaveDC(
                     trapDanger,
                     dungeonHelper
                 )
-            } ${trap[1]} save or take ${
+            } ${trap.saveAttribute} save or take ${
                 getTrapDamage(
                     trapDanger,
                     partyLevel
                 )
-            }D10 (${trap[6]}) damage${getTrapAttackBonus(trap, trapDanger, dungeonHelper)}"
+            }D10 (${trap.damageType}) damage${getTrapAttackBonus(trap, trapDanger, dungeonHelper)}"
         } else {
-            "${trap[0]} [${trapSeverity[trapDanger]}]: DC ${trap[2]} to spot, DC ${trap[3]} to disable (${trap[4]}), DC ${
+            "${trap.name} [${trapSeverity[trapDanger]}]: DC ${trap.spotDc} to spot, DC ${trap.disableDc} to disable (${trap.disableSkill}), DC ${
                 getTrapSaveDC(
                     trapDanger,
                     dungeonHelper
                 )
-            } ${trap[1]} save or ${trap[7]}"
+            } ${trap.saveAttribute} save or ${trap.condition}"
         }
     }
 }

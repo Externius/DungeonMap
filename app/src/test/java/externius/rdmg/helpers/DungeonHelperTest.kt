@@ -243,7 +243,6 @@ class DungeonHelperTest {
     }
 
     companion object {
-        @JvmStatic
         fun readJSON(resource: String): String? {
             return try {
                 val isStream = MainActivity::class.java.classLoader?.getResourceAsStream(resource)
@@ -256,7 +255,6 @@ class DungeonHelperTest {
             }
         }
 
-        @JvmStatic
         fun <T> twoDArrayToList(twoDArray: Array<Array<T>>): List<T> {
             val list = ArrayList<T>()
             for (array in twoDArray) {

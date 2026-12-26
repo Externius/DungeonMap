@@ -1,8 +1,6 @@
 package externius.rdmg.database
 
-import android.content.Context
 import androidx.room.Database
-import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
@@ -18,10 +16,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dungeonDao(): DungeonDao
 
     companion object {
-        @Volatile
-        private var INSTANCE: AppDatabase? = null
-
-        private val MIGRATION_3_4 = object : Migration(3, 4) {
+        val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
@@ -73,7 +68,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_1_4 = object : Migration(1, 4) {
+        val MIGRATION_1_4 = object : Migration(1, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("ALTER TABLE dungeons ADD COLUMN ROAMING_MONSTERS TEXT;")
@@ -87,26 +82,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_2_4 = object : Migration(2, 4) {
+        val MIGRATION_2_4 = object : Migration(2, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 try {
                     db.execSQL("ALTER TABLE dungeons ADD COLUMN LOADED_ROAMING_MONSTERS TEXT;")
                 } catch (_: Exception) {
                 }
                 MIGRATION_3_4.migrate(db)
-            }
-        }
-
-        fun getInstance(context: Context): AppDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "dungeons.db"
-                )
-                    .addMigrations(MIGRATION_1_4, MIGRATION_2_4, MIGRATION_3_4)
-                    .build()
-                    .also { INSTANCE = it }
             }
         }
     }
