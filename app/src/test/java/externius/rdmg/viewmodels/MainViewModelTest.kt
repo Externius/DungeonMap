@@ -1,18 +1,20 @@
 package externius.rdmg.viewmodels
 
 import android.app.Application
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import externius.rdmg.database.AppDatabase
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
-import externius.rdmg.models.DungeonTile
 import externius.rdmg.helpers.YesNoOptions
+import externius.rdmg.models.DungeonTile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -34,14 +36,23 @@ class MainViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var application: Application
+    private lateinit var database: AppDatabase
     private lateinit var dungeonDao: DungeonDao
     private lateinit var viewModel: MainViewModel
 
     @Before
     fun setUp() {
         application = ApplicationProvider.getApplicationContext()
-        dungeonDao = AppDatabase.getInstance(application).dungeonDao()
+        database = Room.inMemoryDatabaseBuilder(application, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        dungeonDao = database.dungeonDao()
         viewModel = MainViewModel(dungeonDao)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
     }
 
     @Test

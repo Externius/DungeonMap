@@ -5,7 +5,6 @@ import externius.rdmg.models.enums.Textures
 
 internal object DrawTestDungeon {
 
-    @JvmStatic
     fun draw(dungeonTiles: Array<Array<DungeonTile>>) {
         for (row in dungeonTiles) {
             printRow(row)

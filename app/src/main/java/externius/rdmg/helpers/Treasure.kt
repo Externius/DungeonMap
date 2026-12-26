@@ -3,7 +3,6 @@ package externius.rdmg.helpers
 import externius.rdmg.models.DungeonParams
 import externius.rdmg.models.Treasures
 import externius.rdmg.models.enums.DungeonDifficulty
-import kotlin.math.floor
 
 internal object Treasure {
     private const val BASE = "Treasures: "
@@ -48,7 +47,7 @@ internal object Treasure {
     }
 
     fun getTreasure(params: DungeonParams, dungeonHelper: DungeonHelper): String {
-        if (floor(Math.random() * 100) > params.treasurePercentage) {
+        if (dungeonHelper.getRandomInt(0, 100) > params.treasurePercentage) {
             return "${BASE}Empty"
         }
         val sumValue = (treasureGP[params.partyLevel] * params.treasureValue.multiplier).toInt()

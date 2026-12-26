@@ -5,10 +5,12 @@ import externius.rdmg.models.enums.DungeonDifficulty
 import externius.rdmg.models.enums.Textures
 
 object Door {
-    private var wCount = 0
-    private var sCount = 0
-    private var eCount = 0
-    private var nCount = 0
+    private class DoorCounters(
+        var wCount: Int = 1,
+        var sCount: Int = 1,
+        var eCount: Int = 1,
+        var nCount: Int = 1,
+    )
 
     private val doorTypes = arrayOf(
         "Crystal", "Wooden", "Stone", "Iron", "Steel", "Mithral", "Adamantine"
@@ -55,6 +57,8 @@ object Door {
     private fun getDoorText(
         texture: Textures,
         x: Int,
+        positions: RoomPositions,
+        counters: DoorCounters,
         dungeonDifficulty: DungeonDifficulty,
         partyLevel: Int,
         dungeonHelper: DungeonHelper
@@ -66,14 +70,14 @@ object Door {
             partyLevel,
             dungeonHelper
         )
-        return if (RoomPosition.isUp) {
-            "South Entry #${sCount++}: ${doorTypes[x]}${state}\n"
-        } else if (RoomPosition.isDown) {
-            "North Entry #${nCount++}: ${doorTypes[x]}${state}\n"
-        } else if (RoomPosition.isRight) {
-            "West Entry #${wCount++}: ${doorTypes[x]}${state}\n"
+        return if (positions.isUp) {
+            "South Entry #${counters.sCount++}: ${doorTypes[x]}${state}\n"
+        } else if (positions.isDown) {
+            "North Entry #${counters.nCount++}: ${doorTypes[x]}${state}\n"
+        } else if (positions.isRight) {
+            "West Entry #${counters.wCount++}: ${doorTypes[x]}${state}\n"
         } else {
-            "East Entry #${eCount++}: ${doorTypes[x]}${state}\n"
+            "East Entry #${counters.eCount++}: ${doorTypes[x]}${state}\n"
         }
     }
 
@@ -87,17 +91,16 @@ object Door {
         val sb = StringBuilder()
         var start: Int
         var end: Int
-        wCount = 1
-        sCount = 1
-        eCount = 1
-        nCount = 1
+        val counters = DoorCounters()
         for (door in doorList) {
             start = sb.length
-            RoomPosition.checkRoomPosition(dungeon, door.i, door.j)
+            val positions = RoomPosition.checkRoomPosition(dungeon, door.i, door.j)
             sb.append(
                 getDoorText(
                     door.texture,
                     getDoorDC(dungeonDifficulty, dungeonHelper),
+                    positions,
+                    counters,
                     dungeonDifficulty,
                     partyLevel,
                     dungeonHelper
@@ -134,23 +137,20 @@ object Door {
         dungeon: Array<Array<DungeonTile>>,
         closedList: List<DungeonTile>
     ): String {
-        wCount = 1
-        sCount = 1
-        eCount = 1
-        nCount = 1
+        val counters = DoorCounters()
         val sb = StringBuilder()
         for (tile in closedList) {
             if (checkNCDoor(dungeon, tile.i, tile.j - 1)) {
-                sb.append("West Entry #").append(wCount++)
+                sb.append("West Entry #").append(counters.wCount++)
                     .append(dungeon[tile.i][tile.j - 1].description)
             } else if (checkNCDoor(dungeon, tile.i, tile.j + 1)) {
-                sb.append("East Entry #").append(eCount++)
+                sb.append("East Entry #").append(counters.eCount++)
                     .append(dungeon[tile.i][tile.j + 1].description)
             } else if (checkNCDoor(dungeon, tile.i + 1, tile.j)) {
-                sb.append("South Entry #").append(sCount++)
+                sb.append("South Entry #").append(counters.sCount++)
                     .append(dungeon[tile.i + 1][tile.j].description)
             } else if (checkNCDoor(dungeon, tile.i - 1, tile.j)) {
-                sb.append("North Entry #").append(nCount++)
+                sb.append("North Entry #").append(counters.nCount++)
                     .append(dungeon[tile.i - 1][tile.j].description)
             }
         }

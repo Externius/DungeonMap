@@ -12,7 +12,6 @@ import java.io.ByteArrayOutputStream
 object Export {
     const val MAX_EXPORT_BITMAP_DIMENSION = 2048
 
-    @JvmStatic
     fun generateHTML(
         bmp: Bitmap?,
         roomDescription: List<RoomDescription>?,

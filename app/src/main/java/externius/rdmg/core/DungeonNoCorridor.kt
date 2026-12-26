@@ -2,6 +2,7 @@ package externius.rdmg.core
 
 import externius.rdmg.helpers.Door
 import externius.rdmg.helpers.RoomPosition
+import externius.rdmg.helpers.RoomPositions
 import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.models.DungeonParams
 import externius.rdmg.models.DungeonTile
@@ -103,9 +104,9 @@ class DungeonNoCorridor(
         do {
             x = dungeonHelper.getRandomInt(1, dungeonTiles.size - 1)
             y = dungeonHelper.getRandomInt(1, dungeonTiles.size - 1)
-            RoomPosition.checkRoomPosition(dungeonTiles, x, y)
+            val positions = RoomPosition.checkRoomPosition(dungeonTiles, x, y)
             entryIsOk =
-                dungeonTiles[x][y].texture == Textures.ROOM_EDGE && checkPos() && checkNearbyDoor(
+                dungeonTiles[x][y].texture == Textures.ROOM_EDGE && checkPos(positions) && checkNearbyDoor(
                     dungeonTiles[x][y]
                 ) && checkEdges(dungeonTiles, x, y)
         } while (!entryIsOk)
@@ -119,15 +120,16 @@ class DungeonNoCorridor(
     fun fillRoomToDoor() {
         while (openDoorList.isNotEmpty()) {
             val i = openDoorList.size - 1
-            RoomPosition.checkRoomPosition(dungeonTiles, openDoorList[i].i, openDoorList[i].j)
-            if (checkPos()) {
-                if (RoomPosition.isUp) {
+            val positions =
+                RoomPosition.checkRoomPosition(dungeonTiles, openDoorList[i].i, openDoorList[i].j)
+            if (checkPos(positions)) {
+                if (positions.isUp) {
                     randomFillUpDown(openDoorList[i].i + 1, openDoorList[i].j, openDoorList[i])
-                } else if (RoomPosition.isDown) {
+                } else if (positions.isDown) {
                     randomFillUpDown(openDoorList[i].i - 1, openDoorList[i].j, openDoorList[i])
-                } else if (RoomPosition.isRight) {
+                } else if (positions.isRight) {
                     randomFillLeftRight(openDoorList[i].i, openDoorList[i].j - 1, openDoorList[i])
-                } else if (RoomPosition.isLeft) {
+                } else if (positions.isLeft) {
                     randomFillLeftRight(openDoorList[i].i, openDoorList[i].j + 1, openDoorList[i])
                 }
             }
@@ -551,8 +553,8 @@ class DungeonNoCorridor(
         return 0
     }
 
-    private fun checkPos(): Boolean {
-        return !(RoomPosition.isUp && RoomPosition.isDown || RoomPosition.isLeft && RoomPosition.isRight)
+    private fun checkPos(positions: RoomPositions): Boolean {
+        return !(positions.isUp && positions.isDown || positions.isLeft && positions.isRight)
     }
 
     override fun checkDoor(x: Int, y: Int): Boolean {
