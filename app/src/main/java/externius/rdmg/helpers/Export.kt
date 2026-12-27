@@ -1,7 +1,7 @@
 package externius.rdmg.helpers
 
 import android.graphics.Bitmap
-import java.util.Base64
+import android.util.Base64
 import android.util.Log
 import androidx.core.graphics.scale
 import externius.rdmg.models.RoamingMonsterDescription
@@ -114,7 +114,7 @@ object Export {
                     (processedBmp.width * processedBmp.height / 2).coerceAtLeast(1024)
                 ByteArrayOutputStream(initialCapacity).use { byteArrayOutputStream ->
                     processedBmp.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream)
-                    Base64.getEncoder().encodeToString(byteArrayOutputStream.toByteArray())
+                    Base64.encodeToString(byteArrayOutputStream.toByteArray(), Base64.NO_WRAP)
                 }
             } finally {
                 if (shouldRecycleProcessed && !processedBmp.isRecycled) {

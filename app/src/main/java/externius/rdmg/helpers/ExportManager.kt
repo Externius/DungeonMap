@@ -14,7 +14,7 @@ import java.io.IOException
 
 object ExportManager {
     const val MIME_TYPE_HTML = "text/html"
-    const val DEFAULT_FILE_NAME = "dungeon.html"
+    const val DEFAULT_FILE_NAME = "dungeon"
 
     fun generateHTML(
         bmp: Bitmap?,
@@ -26,7 +26,7 @@ object ExportManager {
 
     fun writeDocument(context: Context, uri: Uri, html: String): Boolean {
         return try {
-            context.contentResolver.openFileDescriptor(uri, "w")?.use { pfd ->
+            context.contentResolver.openFileDescriptor(uri, "rwt")?.use { pfd ->
                 FileOutputStream(pfd.fileDescriptor).use { fileOutputStream ->
                     fileOutputStream.write(html.toByteArray())
                 }

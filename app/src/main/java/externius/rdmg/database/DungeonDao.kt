@@ -16,9 +16,6 @@ data class DungeonSummary(
 
 @Dao
 interface DungeonDao {
-    @Query("SELECT * FROM dungeons ORDER BY DUNGEON_CREATED DESC, _id DESC")
-    suspend fun getAllDungeons(): List<DungeonEntity>
-
     @Query("SELECT _id, DUNGEON_NAME, DUNGEON_CREATED FROM dungeons ORDER BY DUNGEON_CREATED DESC, _id DESC")
     suspend fun getDungeonSummaries(): List<DungeonSummary>
 

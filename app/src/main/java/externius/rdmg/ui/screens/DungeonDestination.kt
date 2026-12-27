@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
-import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,7 +15,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +27,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.createBitmap
 import externius.rdmg.R
+import externius.rdmg.helpers.ClickDebouncer
 import externius.rdmg.helpers.ExportManager
 import externius.rdmg.helpers.RoomPrefixes
 import externius.rdmg.models.DungeonTile
@@ -66,7 +65,8 @@ fun DungeonDestination(
     val monsterDetailsLabel = stringResource(R.string.monster_details_section)
     val entryLocationDetails = stringResource(R.string.entry_location_details)
 
-    var lastClickTime by remember { mutableLongStateOf(0L) }
+    val actionDebouncer = remember { ClickDebouncer() }
+    val tileTapDebouncer = remember { ClickDebouncer() }
     var detailsDialogState by remember { mutableStateOf<RoomDetailsState?>(null) }
 
     val dungeonMapView = rememberDungeonMapState()
@@ -187,14 +187,6 @@ fun DungeonDestination(
             }
         }
 
-        fun isFastDoubleClick(): Boolean {
-            if (SystemClock.elapsedRealtime() - lastClickTime < 400) {
-                return true
-            }
-            lastClickTime = SystemClock.elapsedRealtime()
-            return false
-        }
-
         fun createDialog(
             title: String,
             detailsText: String?,
@@ -257,7 +249,7 @@ fun DungeonDestination(
 
         DisposableEffect(dungeonMapView) {
             dungeonMapView.onTileTap = { touchX, touchY, isLongPress ->
-                if (!isFastDoubleClick()) {
+                if (tileTapDebouncer.canProcess()) {
                     val state = currentUiState
                     val dungeon = state.loadedDungeon
                     if (dungeon != null) {
@@ -379,13 +371,13 @@ fun DungeonDestination(
             modifier = modifier,
             onBackClick = onBackClick,
             onSaveClick = {
-                if (!isFastDoubleClick()) viewModel.saveData()
+                if (actionDebouncer.canProcess()) viewModel.saveData()
             },
             onGenerateClick = {
-                if (!isFastDoubleClick()) viewModel.generateDungeon(area)
+                if (actionDebouncer.canProcess()) viewModel.generateDungeon(area)
             },
             onExportClick = {
-                if (!isFastDoubleClick()) {
+                if (actionDebouncer.canProcess()) {
                     viewModel.onExportClicked(
                         ExportManager.isStorageWritableAndHasSpace(context)
                     )
