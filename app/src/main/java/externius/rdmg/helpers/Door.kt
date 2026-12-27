@@ -71,13 +71,13 @@ object Door {
             dungeonHelper
         )
         return if (positions.isUp) {
-            "South Entry #${counters.sCount++}: ${doorTypes[x]}${state}\n"
+            "South Entry #${counters.sCount++}: ${doorTypes[x]}$state\n"
         } else if (positions.isDown) {
-            "North Entry #${counters.nCount++}: ${doorTypes[x]}${state}\n"
+            "North Entry #${counters.nCount++}: ${doorTypes[x]}$state\n"
         } else if (positions.isRight) {
-            "West Entry #${counters.wCount++}: ${doorTypes[x]}${state}\n"
+            "West Entry #${counters.wCount++}: ${doorTypes[x]}$state\n"
         } else {
-            "East Entry #${counters.eCount++}: ${doorTypes[x]}${state}\n"
+            "East Entry #${counters.eCount++}: ${doorTypes[x]}$state\n"
         }
     }
 
