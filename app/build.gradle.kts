@@ -107,5 +107,6 @@ dependencies {
 kotlin {
     compilerOptions {
         allWarningsAsErrors.set(true)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }

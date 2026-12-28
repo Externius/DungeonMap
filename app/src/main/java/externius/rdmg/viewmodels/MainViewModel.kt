@@ -1,11 +1,14 @@
 package externius.rdmg.viewmodels
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.database.DungeonSummary
+import externius.rdmg.helpers.ThemeHelper
 import externius.rdmg.ui.screens.MainFormState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +34,21 @@ import externius.rdmg.models.enums.TreasureValue
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val dungeonDao: DungeonDao,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
+
+    val themeMode: StateFlow<Int> = ThemeHelper.getSavedThemeModeFlow(context)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ThemeHelper.MODE_SYSTEM,
+        )
+
+    fun setThemeMode(newMode: Int) {
+        viewModelScope.launch {
+            ThemeHelper.setThemeMode(context, newMode)
+        }
+    }
 
     private val _formState = MutableStateFlow(MainFormState())
     val formState: StateFlow<MainFormState> = _formState.asStateFlow()

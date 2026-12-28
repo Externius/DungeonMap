@@ -47,7 +47,7 @@ class MainViewModelTest {
             .allowMainThreadQueries()
             .build()
         dungeonDao = database.dungeonDao()
-        viewModel = MainViewModel(dungeonDao)
+        viewModel = MainViewModel(dungeonDao, application)
     }
 
     @After

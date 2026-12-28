@@ -10,16 +10,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dagger.hilt.android.AndroidEntryPoint
 import externius.rdmg.R
-import externius.rdmg.helpers.ThemeHelper
 import externius.rdmg.navigation.Screen
 import externius.rdmg.ui.screens.AboutScreen
 import externius.rdmg.ui.screens.DungeonDestination
@@ -27,7 +24,6 @@ import externius.rdmg.ui.screens.MainScreen
 import externius.rdmg.ui.theme.DungeonMapTheme
 import externius.rdmg.viewmodels.DungeonViewModel
 import externius.rdmg.viewmodels.MainViewModel
-import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -39,8 +35,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            val themeFlow = remember { ThemeHelper.getSavedThemeModeFlow(this@MainActivity) }
-            val currentThemeMode by themeFlow.collectAsState(initial = ThemeHelper.MODE_SYSTEM)
+            val currentThemeMode by mainViewModel.themeMode.collectAsState()
 
             DungeonMapTheme(themeMode = currentThemeMode) {
                 val navController = rememberNavController()
@@ -90,11 +85,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onThemeSelected = { newMode ->
-                                lifecycleScope.launch {
-                                    ThemeHelper.setThemeMode(this@MainActivity, newMode)
-                                }
-                            }
+                            onThemeSelected = mainViewModel::setThemeMode,
                         )
                     }
 
