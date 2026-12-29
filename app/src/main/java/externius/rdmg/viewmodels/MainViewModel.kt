@@ -1,14 +1,23 @@
 package externius.rdmg.viewmodels
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import externius.rdmg.database.DungeonDao
 import externius.rdmg.database.DungeonEntity
 import externius.rdmg.database.DungeonSummary
+import externius.rdmg.helpers.MonsterTypeDefaults
 import externius.rdmg.helpers.ThemeHelper
+import externius.rdmg.helpers.YesNoOptions
+import externius.rdmg.models.enums.DungeonDifficulty
+import externius.rdmg.models.enums.DungeonSize
+import externius.rdmg.models.enums.ItemRarity
+import externius.rdmg.models.enums.RoamingMonsterFrequency
+import externius.rdmg.models.enums.RoomDensity
+import externius.rdmg.models.enums.RoomSize
+import externius.rdmg.models.enums.TrapFrequency
+import externius.rdmg.models.enums.TreasureValue
+import externius.rdmg.repository.ThemeRepository
 import externius.rdmg.ui.screens.MainFormState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,24 +29,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-import externius.rdmg.helpers.MonsterTypeDefaults
-import externius.rdmg.helpers.YesNoOptions
-import externius.rdmg.models.enums.DungeonDifficulty
-import externius.rdmg.models.enums.DungeonSize
-import externius.rdmg.models.enums.ItemRarity
-import externius.rdmg.models.enums.RoamingMonsterFrequency
-import externius.rdmg.models.enums.RoomDensity
-import externius.rdmg.models.enums.RoomSize
-import externius.rdmg.models.enums.TrapFrequency
-import externius.rdmg.models.enums.TreasureValue
-
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val dungeonDao: DungeonDao,
-    @ApplicationContext private val context: Context,
+    private val themeRepository: ThemeRepository,
 ) : ViewModel() {
 
-    val themeMode: StateFlow<Int> = ThemeHelper.getSavedThemeModeFlow(context)
+    val themeMode: StateFlow<Int> = themeRepository.themeMode
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -46,7 +44,7 @@ class MainViewModel @Inject constructor(
 
     fun setThemeMode(newMode: Int) {
         viewModelScope.launch {
-            ThemeHelper.setThemeMode(context, newMode)
+            themeRepository.setThemeMode(newMode)
         }
     }
 

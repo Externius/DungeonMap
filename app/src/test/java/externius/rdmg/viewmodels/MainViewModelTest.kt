@@ -28,6 +28,8 @@ import org.robolectric.annotation.Config
 import java.time.LocalDate
 import kotlin.time.Duration.Companion.milliseconds
 
+import externius.rdmg.fakes.FakeThemeRepository
+
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class MainViewModelTest {
@@ -47,7 +49,7 @@ class MainViewModelTest {
             .allowMainThreadQueries()
             .build()
         dungeonDao = database.dungeonDao()
-        viewModel = MainViewModel(dungeonDao, application)
+        viewModel = MainViewModel(dungeonDao, FakeThemeRepository())
     }
 
     @After

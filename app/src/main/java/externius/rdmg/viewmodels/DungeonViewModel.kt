@@ -1,13 +1,11 @@
 package externius.rdmg.viewmodels
 
-import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import externius.rdmg.R
 import externius.rdmg.core.Dungeon
 import externius.rdmg.core.DungeonNoCorridor
@@ -17,7 +15,7 @@ import externius.rdmg.di.DefaultDispatcher
 import externius.rdmg.di.IoDispatcher
 import externius.rdmg.helpers.DungeonHelper
 import externius.rdmg.helpers.ExportManager
-import externius.rdmg.helpers.JsonResourceLoader
+import externius.rdmg.repository.JsonResourceRepository
 import externius.rdmg.helpers.YesNoOptions
 import externius.rdmg.models.DungeonGenerationResult
 import externius.rdmg.models.DungeonTile
@@ -162,7 +160,7 @@ sealed interface DungeonUiEvent {
 
 @HiltViewModel
 class DungeonViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    private val jsonResourceRepository: JsonResourceRepository,
     private val dungeonDao: DungeonDao,
     private val dungeonHelper: DungeonHelper,
     private val savedStateHandle: SavedStateHandle,
@@ -238,6 +236,7 @@ class DungeonViewModel @Inject constructor(
                     treasureText = initialTreasure,
                 )
             }
+
             Textures.TRAP -> {
                 val trapsList = state.loadedTrapDescription ?: return dismissEditPopup()
                 val trap = trapsList.getOrNull(index) ?: return dismissEditPopup()
@@ -248,8 +247,10 @@ class DungeonViewModel @Inject constructor(
                     descriptionText = initialDesc,
                 )
             }
+
             Textures.ROAMING_MONSTER -> {
-                val monstersList = state.loadedRoamingMonsterDescription ?: return dismissEditPopup()
+                val monstersList =
+                    state.loadedRoamingMonsterDescription ?: return dismissEditPopup()
                 val monster = monstersList.getOrNull(index) ?: return dismissEditPopup()
                 val initialDesc = monster.description ?: ""
                 EditPopupState(
@@ -258,6 +259,7 @@ class DungeonViewModel @Inject constructor(
                     descriptionText = initialDesc,
                 )
             }
+
             else -> null
         }
         setEditPopupStateInternal(popupState)
@@ -296,10 +298,10 @@ class DungeonViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val jsonMonster = withContext(ioDispatcher) {
-                JsonResourceLoader.loadFromRawRes(context, R.raw.monsters)
+                jsonResourceRepository.loadFromRawRes(R.raw.monsters)
             }
             val jsonTreasure = withContext(ioDispatcher) {
-                JsonResourceLoader.loadFromRawRes(context, R.raw.treasures)
+                jsonResourceRepository.loadFromRawRes(R.raw.treasures)
             }
             if (dungeonId != -1L) {
                 val entity = dungeonDao.getDungeonById(dungeonId)
@@ -500,13 +502,13 @@ class DungeonViewModel @Inject constructor(
     }
 
     private fun getFormattedUtcCreatedTime(): String {
-        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
             .withZone(ZoneOffset.UTC)
             .format(Instant.now())
     }
 
     private fun getFormattedDungeonNameDate(): String {
-        return DateTimeFormatter.ofPattern("yyyy_MM_dd HH:mm:ss", Locale.ENGLISH)
+        return DateTimeFormatter.ofPattern("yyyy_MM_dd HH:mm:ss", Locale.ROOT)
             .withZone(ZoneId.systemDefault())
             .format(Instant.now())
     }

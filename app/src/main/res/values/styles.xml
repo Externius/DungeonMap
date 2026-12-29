@@ -1,6 +1,6 @@
 <resources>
 
-    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar" />
 
     <style name="AppTheme.NoActionBar" parent="AppTheme" />
 </resources>
