@@ -16,6 +16,6 @@ object JsonResourceLoader {
     }
 
     fun loadFromStream(inputStream: InputStream): String {
-        return inputStream.readBytes().decodeToString()
+        return inputStream.bufferedReader().use { it.readText() }
     }
 }

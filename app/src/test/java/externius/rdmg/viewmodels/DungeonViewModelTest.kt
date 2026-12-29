@@ -19,6 +19,7 @@ import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.enums.DungeonDifficulty
 import externius.rdmg.models.enums.DungeonSize
 import externius.rdmg.models.enums.Textures
+import externius.rdmg.fakes.FakeJsonResourceRepository
 import externius.rdmg.ui.screens.MainFormState
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.first
@@ -64,7 +65,7 @@ class DungeonViewModelTest {
             Random.Default,
         )
         viewModel = DungeonViewModel(
-            context = application,
+            jsonResourceRepository = FakeJsonResourceRepository(application),
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = SavedStateHandle(),
@@ -138,7 +139,7 @@ class DungeonViewModelTest {
     fun testRetainEditPopupStateInSavedStateHandle() {
         val savedStateHandle = SavedStateHandle()
         val testViewModel = DungeonViewModel(
-            context = application,
+            jsonResourceRepository = FakeJsonResourceRepository(application),
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = savedStateHandle,
@@ -157,7 +158,7 @@ class DungeonViewModelTest {
         assertEquals(roomPopupState, testViewModel.editPopupState)
 
         var recreatedViewModel = DungeonViewModel(
-            context = application,
+            jsonResourceRepository = FakeJsonResourceRepository(application),
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = savedStateHandle,
@@ -173,7 +174,7 @@ class DungeonViewModelTest {
         )
         testViewModel.editPopupState = trapPopupState
         recreatedViewModel = DungeonViewModel(
-            context = application,
+            jsonResourceRepository = FakeJsonResourceRepository(application),
             dungeonDao = dungeonDao,
             dungeonHelper = dungeonHelper,
             savedStateHandle = savedStateHandle,

@@ -8,9 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -35,12 +35,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            val currentThemeMode by mainViewModel.themeMode.collectAsState()
+            val currentThemeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
 
             DungeonMapTheme(themeMode = currentThemeMode) {
                 val navController = rememberNavController()
-                val formState by mainViewModel.formState.collectAsState()
-                val summaries by mainViewModel.dungeonSummaries.collectAsState(initial = emptyList())
+                val formState by mainViewModel.formState.collectAsStateWithLifecycle()
+                val summaries by mainViewModel.dungeonSummaries.collectAsStateWithLifecycle(initialValue = emptyList())
 
                 NavHost(
                     navController = navController,
