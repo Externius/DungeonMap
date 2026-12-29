@@ -68,15 +68,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private fun hasColumn(
+            db: SupportSQLiteDatabase,
+            columnName: String,
+        ): Boolean {
+            db.query("PRAGMA table_info(`${DungeonConstants.TABLE_DUNGEONS}`)").use { cursor ->
+                val nameIndex = cursor.getColumnIndex("name")
+                if (nameIndex != -1) {
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(nameIndex).equals(columnName, ignoreCase = true)) {
+                            return true
+                        }
+                    }
+                }
+            }
+            return false
+        }
+
         val MIGRATION_1_4 = object : Migration(1, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                try {
-                    db.execSQL("ALTER TABLE dungeons ADD COLUMN ROAMING_MONSTERS TEXT;")
-                } catch (_: Exception) {
+                if (!hasColumn(db, DungeonConstants.ROAMING_MONSTERS)) {
+                    db.execSQL("ALTER TABLE `${DungeonConstants.TABLE_DUNGEONS}` ADD COLUMN `${DungeonConstants.ROAMING_MONSTERS}` TEXT;")
                 }
-                try {
-                    db.execSQL("ALTER TABLE dungeons ADD COLUMN LOADED_ROAMING_MONSTERS TEXT;")
-                } catch (_: Exception) {
+                if (!hasColumn(db, DungeonConstants.LOADED_ROAMING_MONSTERS)) {
+                    db.execSQL("ALTER TABLE `${DungeonConstants.TABLE_DUNGEONS}` ADD COLUMN `${DungeonConstants.LOADED_ROAMING_MONSTERS}` TEXT;")
                 }
                 MIGRATION_3_4.migrate(db)
             }
@@ -84,9 +99,8 @@ abstract class AppDatabase : RoomDatabase() {
 
         val MIGRATION_2_4 = object : Migration(2, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                try {
-                    db.execSQL("ALTER TABLE dungeons ADD COLUMN LOADED_ROAMING_MONSTERS TEXT;")
-                } catch (_: Exception) {
+                if (!hasColumn(db, DungeonConstants.LOADED_ROAMING_MONSTERS)) {
+                    db.execSQL("ALTER TABLE `${DungeonConstants.TABLE_DUNGEONS}` ADD COLUMN `${DungeonConstants.LOADED_ROAMING_MONSTERS}` TEXT;")
                 }
                 MIGRATION_3_4.migrate(db)
             }

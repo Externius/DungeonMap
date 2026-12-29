@@ -74,9 +74,7 @@ object BitmapCache {
             clear()
         }
         lastConfigHash = configHash
-
-        val cached = cache[resId]
-        if (cached != null) return cached
+        cache[resId]?.let { return it }
 
         val bitmap = try {
             BitmapFactory.decodeResource(context.resources, resId)?.asImageBitmap()
@@ -264,19 +262,19 @@ class DungeonMapView(context: Context? = null) {
             "light" -> setTheme(
                 ctx, hasCorridor, R.drawable.marble_light, R.drawable.room_edge_light,
                 R.drawable.room_light, R.drawable.nc_door_light, R.drawable.nc_door_locked_light,
-                R.drawable.nc_door_trapped_light
+                R.drawable.nc_door_trapped_light,
             )
 
             "minimal" -> setTheme(
                 ctx, hasCorridor, R.drawable.marble_white, R.drawable.marble_white,
                 R.drawable.room_white, R.drawable.nc_door_white, R.drawable.nc_door_locked_white,
-                R.drawable.nc_door_trapped_white
+                R.drawable.nc_door_trapped_white,
             )
 
             else -> setTheme(
                 ctx, hasCorridor, R.drawable.marble_dark, R.drawable.room_edge_dark,
                 R.drawable.room_dark, R.drawable.nc_door_dark, R.drawable.nc_door_locked_dark,
-                R.drawable.nc_door_trapped_dark
+                R.drawable.nc_door_trapped_dark,
             )
         }
     }
