@@ -3,13 +3,11 @@ package externius.rdmg.helpers
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Environment
 import android.os.storage.StorageManager
 import android.util.Log
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
-import java.io.FileOutputStream
 import java.io.IOException
 
 object ExportManager {
@@ -26,10 +24,9 @@ object ExportManager {
 
     fun writeDocument(context: Context, uri: Uri, html: String): Boolean {
         return try {
-            context.contentResolver.openFileDescriptor(uri, "rwt")?.use { pfd ->
-                FileOutputStream(pfd.fileDescriptor).use { fileOutputStream ->
-                    fileOutputStream.write(html.toByteArray())
-                }
+            val outputStream = context.contentResolver.openOutputStream(uri) ?: return false
+            outputStream.use { stream ->
+                stream.write(html.toByteArray())
             }
             true
         } catch (e: IOException) {
@@ -40,7 +37,6 @@ object ExportManager {
 
     fun isStorageWritableAndHasSpace(context: Context): Boolean {
         val storageDir = context.getExternalFilesDir(null) ?: context.filesDir
-        val isMounted = Environment.MEDIA_MOUNTED == Environment.getExternalStorageState(storageDir)
         val usableBytes = try {
             val storageManager = context.getSystemService(StorageManager::class.java)
             val uuid = storageManager?.getUuidForPath(storageDir)
@@ -52,7 +48,7 @@ object ExportManager {
         } catch (_: Exception) {
             storageDir.usableSpace.takeIf { it > 0 } ?: context.filesDir.usableSpace
         }
-        return isMounted && storageDir.canWrite() && (usableBytes >= 1_048_576L)
+        return usableBytes >= 1_048_576L
     }
 
     fun exportDungeon(
