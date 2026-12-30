@@ -10,6 +10,7 @@ import externius.rdmg.models.TrapDescription
 import java.io.ByteArrayOutputStream
 
 object Export {
+    private const val TAG = "Export"
     const val MAX_EXPORT_BITMAP_DIMENSION = 2048
 
     fun generateHTML(
@@ -122,7 +123,7 @@ object Export {
                 }
             }
         }.onFailure { e ->
-            Log.e("Export", "Bitmap to string failed: $e")
+            Log.e(TAG, "Bitmap to string failed: $e")
         }.getOrDefault("")
     }
 

@@ -12,6 +12,8 @@ class RoomTypeConverters(
     private val json: Json = defaultJson,
 ) {
     companion object {
+        private const val TAG = "RoomTypeConverters"
+
         val defaultJson: Json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
@@ -28,7 +30,7 @@ class RoomTypeConverters(
     fun toDungeonTileList(jsonString: String?): List<List<DungeonTile>> {
         if (jsonString.isNullOrBlank()) return emptyList()
         return runCatching { json.decodeFromString<List<List<DungeonTile>>>(jsonString) }
-            .onFailure { Log.e("RoomTypeConverters", "Failed to deserialize dungeon tiles", it) }
+            .onFailure { Log.e(TAG, "Failed to deserialize dungeon tiles", it) }
             .getOrDefault(emptyList())
     }
 
@@ -43,7 +45,7 @@ class RoomTypeConverters(
         return runCatching { json.decodeFromString<List<RoomDescription>>(jsonString) }
             .onFailure {
                 Log.e(
-                    "RoomTypeConverters",
+                    TAG,
                     "Failed to deserialize room descriptions",
                     it,
                 )
@@ -62,7 +64,7 @@ class RoomTypeConverters(
         return runCatching { json.decodeFromString<List<TrapDescription>>(jsonString) }
             .onFailure {
                 Log.e(
-                    "RoomTypeConverters",
+                    TAG,
                     "Failed to deserialize trap descriptions",
                     it,
                 )
@@ -79,7 +81,7 @@ class RoomTypeConverters(
     fun toRoamingMonsterDescriptionList(jsonString: String?): List<RoamingMonsterDescription>? {
         if (jsonString.isNullOrBlank()) return null
         return runCatching { json.decodeFromString<List<RoamingMonsterDescription>>(jsonString) }
-            .onFailure { Log.e("RoomTypeConverters", "Failed to deserialize roaming monsters", it) }
+            .onFailure { Log.e(TAG, "Failed to deserialize roaming monsters", it) }
             .getOrNull()
     }
 }

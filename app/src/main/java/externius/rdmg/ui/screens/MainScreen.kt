@@ -70,6 +70,8 @@ import externius.rdmg.ui.theme.buttonTextColor
 import externius.rdmg.ui.theme.primaryAccent
 import externius.rdmg.ui.theme.primaryDivider
 
+import externius.rdmg.models.enums.MapTheme
+
 data class MainFormState(
     val dungeonSize: DungeonSize = DungeonSize.Small,
     val dungeonDifficulty: DungeonDifficulty = DungeonDifficulty.Medium,
@@ -84,7 +86,7 @@ data class MainFormState(
     val deadEnds: String = YesNoOptions.YES,
     val corridors: String = YesNoOptions.YES,
     val roamingMonsters: RoamingMonsterFrequency = RoamingMonsterFrequency.None,
-    val theme: String = "Dark",
+    val theme: String = MapTheme.Dark.value,
 ) {
     val isCorridorsYes: Boolean get() = YesNoOptions.parse(corridors)
     val isTrapsEnabled: Boolean get() = isCorridorsYes

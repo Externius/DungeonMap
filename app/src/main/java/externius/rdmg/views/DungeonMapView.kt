@@ -56,12 +56,14 @@ import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
+import externius.rdmg.models.enums.MapTheme
 import externius.rdmg.models.enums.Textures
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
 object BitmapCache {
-    private val cache = LruCache<Int, ImageBitmap>(32)
+    private const val BITMAP_CACHE_SIZE = 32
+    private val cache = LruCache<Int, ImageBitmap>(BITMAP_CACHE_SIZE)
 
     @Volatile
     private var lastConfigHash: Int = 0
@@ -258,20 +260,20 @@ class DungeonMapView(context: Context? = null) {
         trap = BitmapCache.getBitmap(ctx, R.drawable.trap_dark)
         roamingMonster = BitmapCache.getBitmap(ctx, R.drawable.monster_dark)
         entry = BitmapCache.getBitmap(ctx, R.drawable.entry_dark)
-        when (theme) {
-            "light" -> setTheme(
+        when (MapTheme.fromString(theme)) {
+            MapTheme.Light -> setTheme(
                 ctx, hasCorridor, R.drawable.marble_light, R.drawable.room_edge_light,
                 R.drawable.room_light, R.drawable.nc_door_light, R.drawable.nc_door_locked_light,
                 R.drawable.nc_door_trapped_light,
             )
 
-            "minimal" -> setTheme(
+            MapTheme.Minimal -> setTheme(
                 ctx, hasCorridor, R.drawable.marble_white, R.drawable.marble_white,
                 R.drawable.room_white, R.drawable.nc_door_white, R.drawable.nc_door_locked_white,
                 R.drawable.nc_door_trapped_white,
             )
 
-            else -> setTheme(
+            MapTheme.Dark -> setTheme(
                 ctx, hasCorridor, R.drawable.marble_dark, R.drawable.room_edge_dark,
                 R.drawable.room_dark, R.drawable.nc_door_dark, R.drawable.nc_door_locked_dark,
                 R.drawable.nc_door_trapped_dark,
@@ -318,8 +320,8 @@ class DungeonMapView(context: Context? = null) {
     fun drawTiles(canvas: Canvas) {
         val composeCanvas = androidx.compose.ui.graphics.Canvas(canvas)
         val canvasDrawScope = CanvasDrawScope()
-        val w = dungeonWidth.toFloat().takeIf { it > 0f } ?: 1000f
-        val h = dungeonHeight.toFloat().takeIf { it > 0f } ?: 1000f
+        val w = dungeonWidth.toFloat().takeIf { it > 0f } ?: DEFAULT_CANVAS_SIZE
+        val h = dungeonHeight.toFloat().takeIf { it > 0f } ?: DEFAULT_CANVAS_SIZE
         canvasDrawScope.draw(
             density = Density(1f),
             layoutDirection = LayoutDirection.Ltr,
@@ -385,7 +387,7 @@ class DungeonMapView(context: Context? = null) {
                         room?.let { drawTileBitmap(drawScope, it, tile) }
                         drawTileText(
                             drawScope = drawScope,
-                            text = tile.description ?: "",
+                            text = tile.description ?: EMPTY_STRING,
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.65).roundToLong().toFloat(),
                             textStyle = textStyle,
@@ -401,7 +403,7 @@ class DungeonMapView(context: Context? = null) {
                         trap?.let { drawTileBitmap(drawScope, it, tile) }
                         drawTileText(
                             drawScope = drawScope,
-                            text = tile.description ?: "",
+                            text = tile.description ?: EMPTY_STRING,
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.5).roundToLong().toFloat(),
                             textStyle = textStyle,
@@ -413,7 +415,7 @@ class DungeonMapView(context: Context? = null) {
                         roamingMonster?.let { drawTileBitmap(drawScope, it, tile) }
                         drawTileText(
                             drawScope = drawScope,
-                            text = tile.description ?: "",
+                            text = tile.description ?: EMPTY_STRING,
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.4).roundToLong().toFloat(),
                             textStyle = textStyle,
@@ -456,7 +458,7 @@ class DungeonMapView(context: Context? = null) {
         }
         val measurer = TextMeasurer(
             defaultFontFamilyResolver = resolver,
-            defaultLocaleList = LocaleList(Locale("en")),
+            defaultLocaleList = LocaleList(Locale(DEFAULT_LOCALE_LANGUAGE)),
             defaultDensity = drawScope,
             defaultLayoutDirection = currentLayoutDirection
         )
@@ -516,6 +518,12 @@ class DungeonMapView(context: Context? = null) {
         if (tiles[i + 1][j].texture == Textures.ROOM) return 180
         return 0
     }
+
+    companion object {
+        const val DEFAULT_CANVAS_SIZE = 1000f
+        private const val DEFAULT_LOCALE_LANGUAGE = "en"
+        private const val EMPTY_STRING = ""
+    }
 }
 
 @Composable
@@ -538,8 +546,10 @@ fun DungeonMapViewCanvas(
 
     fun updateTransform(zoomChange: Float, panChange: Offset) {
         val newScale = (dungeonMapView.scale * zoomChange).coerceIn(1f, 5f)
-        val w = dungeonMapView.dungeonWidth.toFloat().takeIf { it > 0f } ?: 1000f
-        val h = dungeonMapView.dungeonHeight.toFloat().takeIf { it > 0f } ?: 1000f
+        val w = dungeonMapView.dungeonWidth.toFloat().takeIf { it > 0f }
+            ?: DungeonMapView.DEFAULT_CANVAS_SIZE
+        val h = dungeonMapView.dungeonHeight.toFloat().takeIf { it > 0f }
+            ?: DungeonMapView.DEFAULT_CANVAS_SIZE
         val maxOffsetX = ((w * (newScale - 1f)) / 2f).coerceAtLeast(0f)
         val maxOffsetY = ((h * (newScale - 1f)) / 2f).coerceAtLeast(0f)
         val newOffsetX = (dungeonMapView.offset.x + panChange.x).coerceIn(-maxOffsetX, maxOffsetX)

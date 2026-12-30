@@ -24,14 +24,21 @@ import kotlin.math.floor
 @Singleton
 class DungeonHelper @Inject constructor(
     private val json: Json,
-    private val random: Random
+    private val random: Random,
 ) {
+    companion object {
+        private const val TAG = "DungeonHelper"
+        private const val DEFAULT_CR = "0"
+        private const val MONSTER_TYPE_DELIMITER = ","
+        private const val CR_RATIO_SEPARATOR = '/'
+    }
+
     fun parseMonsters(jsonMonster: String, partyLevel: Int, monsterType: String): List<Monster> {
         if (jsonMonster.isBlank()) return emptyList()
         val list: List<Monster> = try {
             json.decodeFromString<List<Monster>>(jsonMonster)
         } catch (e: Exception) {
-            Log.e("DungeonHelper", "Failed to parse monsters JSON", e)
+            Log.e(TAG, "Failed to parse monsters JSON", e)
             emptyList()
         }
         return filterMonsters(list, partyLevel, monsterType)
@@ -42,7 +49,7 @@ class DungeonHelper @Inject constructor(
         return try {
             json.decodeFromString<List<Treasures>>(jsonTreasure)
         } catch (e: Exception) {
-            Log.e("DungeonHelper", "Failed to parse treasures JSON", e)
+            Log.e(TAG, "Failed to parse treasures JSON", e)
             emptyList()
         }
     }
@@ -77,16 +84,16 @@ class DungeonHelper @Inject constructor(
         monsterType: String
     ): List<Monster> {
         val result = mutableListOf<Monster>()
-        if (monsterType.equals("any", ignoreCase = true)) {
+        if (monsterType.equals(MonsterTypeDefaults.ANY, ignoreCase = true)) {
             for (monster in monsters) {
-                val cr = parseChallengeRating(monster.challengeRating ?: "0")
+                val cr = parseChallengeRating(monster.challengeRating ?: DEFAULT_CR)
                 if (cr <= partyLevel + 2 && cr >= floor((partyLevel / 4).toDouble())) {
                     result.add(monster)
                 }
             }
         } else {
             for (monster in monsters) {
-                val cr = parseChallengeRating(monster.challengeRating ?: "0")
+                val cr = parseChallengeRating(monster.challengeRating ?: DEFAULT_CR)
                 if (cr <= partyLevel + 2 && cr >= floor((partyLevel / 4).toDouble())
                     && checkType(monster.type, monsterType)
                 ) {
@@ -99,7 +106,7 @@ class DungeonHelper @Inject constructor(
 
     private fun checkType(mType: String?, monsterType: String): Boolean {
         if (mType == null) return false
-        val types = monsterType.split(",")
+        val types = monsterType.split(MONSTER_TYPE_DELIMITER)
         for (type in types) {
             if (mType.equals(type.trim(), ignoreCase = true)) {
                 return true
@@ -110,8 +117,8 @@ class DungeonHelper @Inject constructor(
 
     private fun parseChallengeRating(ratio: String): Double {
         return try {
-            if (ratio.contains('/')) {
-                val rat = ratio.split("/")
+            if (ratio.contains(CR_RATIO_SEPARATOR)) {
+                val rat = ratio.split(CR_RATIO_SEPARATOR)
                 val num = rat.getOrNull(0)?.toDoubleOrNull() ?: 0.0
                 val den = rat.getOrNull(1)?.toDoubleOrNull() ?: 1.0
                 if (den == 0.0) 0.0 else num / den
