@@ -15,15 +15,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
+private const val PREFS_NAME = "theme_prefs"
+private const val KEY_NAME_NIGHT_MODE = "night_mode"
+
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "theme_prefs",
+    name = PREFS_NAME,
     produceMigrations = { context ->
-        listOf(SharedPreferencesMigration(context, "theme_prefs"))
+        listOf(SharedPreferencesMigration(context, PREFS_NAME))
     },
 )
 
 object ThemeHelper {
-    private val KEY_NIGHT_MODE = intPreferencesKey("night_mode")
+    private val KEY_NIGHT_MODE = intPreferencesKey(KEY_NAME_NIGHT_MODE)
 
     const val MODE_SYSTEM = -1
     const val MODE_NIGHT = 2
