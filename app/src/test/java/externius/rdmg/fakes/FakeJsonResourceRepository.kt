@@ -12,7 +12,6 @@ class FakeJsonResourceRepository(
 
     override fun loadFromRawRes(@RawRes resId: Int): String {
         return customResources[resId]
-            ?: context?.let { JsonResourceLoader.loadFromRawRes(it, resId) }
-            ?: ""
+            ?: context?.let { JsonResourceLoader.loadFromRawRes(it, resId) }.orEmpty()
     }
 }

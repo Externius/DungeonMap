@@ -387,7 +387,7 @@ class DungeonMapView(context: Context? = null) {
                         room?.let { drawTileBitmap(drawScope, it, tile) }
                         drawTileText(
                             drawScope = drawScope,
-                            text = tile.description ?: EMPTY_STRING,
+                            text = tile.description.orEmpty(),
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.65).roundToLong().toFloat(),
                             textStyle = textStyle,
@@ -403,7 +403,7 @@ class DungeonMapView(context: Context? = null) {
                         trap?.let { drawTileBitmap(drawScope, it, tile) }
                         drawTileText(
                             drawScope = drawScope,
-                            text = tile.description ?: EMPTY_STRING,
+                            text = tile.description.orEmpty(),
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.5).roundToLong().toFloat(),
                             textStyle = textStyle,
@@ -415,7 +415,7 @@ class DungeonMapView(context: Context? = null) {
                         roamingMonster?.let { drawTileBitmap(drawScope, it, tile) }
                         drawTileText(
                             drawScope = drawScope,
-                            text = tile.description ?: EMPTY_STRING,
+                            text = tile.description.orEmpty(),
                             x = (tile.x + tile.width * 0.1).roundToLong().toFloat(),
                             y = (tile.y + tile.height * 0.4).roundToLong().toFloat(),
                             textStyle = textStyle,
@@ -522,7 +522,6 @@ class DungeonMapView(context: Context? = null) {
     companion object {
         const val DEFAULT_CANVAS_SIZE = 1000f
         private const val DEFAULT_LOCALE_LANGUAGE = "en"
-        private const val EMPTY_STRING = ""
     }
 }
 

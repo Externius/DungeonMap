@@ -23,15 +23,7 @@ import externius.rdmg.models.EditPopupState
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
-import externius.rdmg.models.enums.DungeonDifficulty
-import externius.rdmg.models.enums.DungeonSize
-import externius.rdmg.models.enums.ItemRarity
-import externius.rdmg.models.enums.RoamingMonsterFrequency
-import externius.rdmg.models.enums.RoomDensity
-import externius.rdmg.models.enums.RoomSize
 import externius.rdmg.models.enums.Textures
-import externius.rdmg.models.enums.TrapFrequency
-import externius.rdmg.models.enums.TreasureValue
 import externius.rdmg.ui.dialogs.stripMonsterPrefix
 import externius.rdmg.ui.dialogs.stripTreasurePrefix
 import externius.rdmg.ui.screens.MainFormState
@@ -53,110 +45,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
-
-data class DungeonConfig(
-    val dungeonDifficultyEnum: DungeonDifficulty = DungeonDifficulty.Medium,
-    val dungeonSizeEnum: DungeonSize = DungeonSize.Small,
-    val roomDensityEnum: RoomDensity = RoomDensity.Low,
-    val roomSizeEnum: RoomSize = RoomSize.Small,
-    val trapFrequencyEnum: TrapFrequency = TrapFrequency.None,
-    val roamingMonsterFrequencyEnum: RoamingMonsterFrequency = RoamingMonsterFrequency.None,
-    val treasureValueEnum: TreasureValue = TreasureValue.Standard,
-    val itemRarityEnum: ItemRarity = ItemRarity.Rare,
-    val hasCorridor: Boolean = false,
-    val hasDeadEnds: Boolean = false,
-    val partyLevel: Int = 1,
-    val partySize: Int = 4,
-    val monsterType: String? = null,
-    val theme: String? = null,
-    val jsonMonster: String? = null,
-    val jsonTreasure: String? = null,
-) {
-    val dungeonDifficulty: Int get() = dungeonDifficultyEnum.index
-    val dungeonSize: Int get() = dungeonSizeEnum.gridValue
-    val roomDensity: Int get() = roomDensityEnum.percentValue
-    val roomSize: Int get() = roomSizeEnum.percentValue
-    val traps: Int get() = trapFrequencyEnum.percentValue
-    val roamingMonsters: Int get() = roamingMonsterFrequencyEnum.percentValue
-    val treasureValue: Double get() = treasureValueEnum.multiplier
-    val itemsRarity: Int get() = itemRarityEnum.level
-}
-
-fun MainFormState.toDungeonConfig(
-    jsonMonster: String? = null,
-    jsonTreasure: String? = null,
-): DungeonConfig {
-    return DungeonConfig(
-        dungeonDifficultyEnum = dungeonDifficulty,
-        dungeonSizeEnum = dungeonSize,
-        roomDensityEnum = roomDensity,
-        roomSizeEnum = roomSize,
-        trapFrequencyEnum = traps,
-        roamingMonsterFrequencyEnum = roamingMonsters,
-        treasureValueEnum = treasureValue,
-        itemRarityEnum = itemsRarity,
-        hasCorridor = isCorridorsYes,
-        hasDeadEnds = YesNoOptions.parse(deadEnds),
-        partyLevel = partyLevel.toIntOrNull() ?: 1,
-        partySize = partySize.toIntOrNull() ?: 4,
-        monsterType = monsterType.takeIf { it.isNotBlank() }?.lowercase(),
-        theme = theme.takeIf { it.isNotBlank() }?.lowercase(),
-        jsonMonster = jsonMonster,
-        jsonTreasure = jsonTreasure,
-    )
-}
-
-fun DungeonEntity.toDungeonConfig(
-    jsonMonster: String? = null,
-    jsonTreasure: String? = null,
-    fallbackTheme: String? = null,
-): DungeonConfig {
-    return DungeonConfig(
-        dungeonDifficultyEnum = dungeonDifficulty?.let { DungeonDifficulty.fromString(it) }
-            ?: DungeonDifficulty.Medium,
-        dungeonSizeEnum = dungeonSize?.let { DungeonSize.fromString(it) }
-            ?: DungeonSize.Small,
-        roomDensityEnum = roomDensity?.let { RoomDensity.fromString(it) }
-            ?: RoomDensity.Low,
-        roomSizeEnum = roomSize?.let { RoomSize.fromString(it) }
-            ?: RoomSize.Small,
-        trapFrequencyEnum = traps?.let { TrapFrequency.fromString(it) }
-            ?: TrapFrequency.None,
-        roamingMonsterFrequencyEnum = roamingMonsters?.let { RoamingMonsterFrequency.fromString(it) }
-            ?: RoamingMonsterFrequency.None,
-        treasureValueEnum = treasureValue?.let { TreasureValue.fromString(it) }
-            ?: TreasureValue.Standard,
-        itemRarityEnum = itemsRarity?.let { ItemRarity.fromString(it) }
-            ?: ItemRarity.Rare,
-        hasCorridor = corridors?.let { YesNoOptions.parse(it) } ?: false,
-        hasDeadEnds = deadEnds?.let { YesNoOptions.parse(it) } ?: false,
-        partyLevel = partyLevel?.toIntOrNull() ?: 1,
-        partySize = partySize?.toIntOrNull() ?: 4,
-        monsterType = monsterType?.takeIf { it.isNotBlank() }?.lowercase(),
-        theme = fallbackTheme?.takeIf { it.isNotBlank() }?.lowercase(),
-        jsonMonster = jsonMonster,
-        jsonTreasure = jsonTreasure,
-    )
-}
-
-data class DungeonUiState(
-    val dungeonId: Long = -1L,
-    val loadedEntity: DungeonEntity? = null,
-    val loadedDungeon: List<List<DungeonTile>>? = null,
-    val loadedRoomDescription: List<RoomDescription>? = null,
-    val loadedTrapDescription: List<TrapDescription>? = null,
-    val loadedRoamingMonsterDescription: List<RoamingMonsterDescription>? = null,
-    val editPopupState: EditPopupState? = null,
-    val dungeonConfig: DungeonConfig = DungeonConfig(),
-    val isExported: Boolean = false,
-    val isLoading: Boolean = false,
-)
-
-sealed interface DungeonUiEvent {
-    data class ShowToastRes(val messageResId: Int) : DungeonUiEvent
-    data class LaunchExportPicker(val defaultFileName: String = ExportManager.DEFAULT_FILE_NAME) :
-        DungeonUiEvent
-}
+import externius.rdmg.models.DungeonConfig
+import externius.rdmg.models.toDungeonConfig
 
 @HiltViewModel
 class DungeonViewModel @Inject constructor(
@@ -227,8 +117,8 @@ class DungeonViewModel @Inject constructor(
             Textures.ROOM -> {
                 val roomsList = state.loadedRoomDescription ?: return dismissEditPopup()
                 val room = roomsList.getOrNull(index) ?: return dismissEditPopup()
-                val initialMonster = (room.monster ?: "").stripMonsterPrefix()
-                val initialTreasure = (room.treasure ?: "").stripTreasurePrefix()
+                val initialMonster = room.monster.orEmpty().stripMonsterPrefix()
+                val initialTreasure = room.treasure.orEmpty().stripTreasurePrefix()
                 EditPopupState(
                     index = index,
                     texture = texture,
@@ -240,7 +130,7 @@ class DungeonViewModel @Inject constructor(
             Textures.TRAP -> {
                 val trapsList = state.loadedTrapDescription ?: return dismissEditPopup()
                 val trap = trapsList.getOrNull(index) ?: return dismissEditPopup()
-                val initialDesc = trap.description ?: ""
+                val initialDesc = trap.description.orEmpty()
                 EditPopupState(
                     index = index,
                     texture = texture,
@@ -252,7 +142,7 @@ class DungeonViewModel @Inject constructor(
                 val monstersList =
                     state.loadedRoamingMonsterDescription ?: return dismissEditPopup()
                 val monster = monstersList.getOrNull(index) ?: return dismissEditPopup()
-                val initialDesc = monster.description ?: ""
+                val initialDesc = monster.description.orEmpty()
                 EditPopupState(
                     index = index,
                     texture = texture,
@@ -309,7 +199,7 @@ class DungeonViewModel @Inject constructor(
                     val config = entity.toDungeonConfig(
                         jsonMonster,
                         jsonTreasure,
-                        fallbackTheme = formState?.theme
+                        fallbackTheme = formState?.theme,
                     )
                     _uiState.update {
                         it.copy(
@@ -325,7 +215,7 @@ class DungeonViewModel @Inject constructor(
                     }
                 } else {
                     _uiState.update { it.copy(isLoading = false) }
-                    _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.selected_deleted))
+                    _uiEvent.send(DungeonUiEvent.ShowSnackbarRes(R.string.selected_deleted))
                 }
             } else {
                 val config = formState?.toDungeonConfig(jsonMonster, jsonTreasure)
@@ -360,9 +250,9 @@ class DungeonViewModel @Inject constructor(
                     dungeonDifficulty = config.dungeonDifficultyEnum,
                     treasureValue = config.treasureValueEnum,
                     itemsRarity = config.itemRarityEnum,
-                    monsterType = config.monsterType ?: "",
-                    jsonMonster = config.jsonMonster ?: "",
-                    jsonTreasure = config.jsonTreasure ?: ""
+                    monsterType = config.monsterType.orEmpty(),
+                    jsonMonster = config.jsonMonster.orEmpty(),
+                    jsonTreasure = config.jsonTreasure.orEmpty(),
                 )
                 val (tiles, rooms, traps, monsters) = if (config.hasCorridor) {
                     val dungeon = Dungeon(
@@ -405,9 +295,9 @@ class DungeonViewModel @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.e("DungeonViewModel", "Error generating dungeon", e)
+            Log.e(TAG, LOG_ERROR_GENERATE, e)
             _uiState.update { it.copy(isLoading = false) }
-            _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.dungeon_generation_error))
+            _uiEvent.send(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_generation_error))
         }
     }
 
@@ -427,20 +317,20 @@ class DungeonViewModel @Inject constructor(
                     val count = dungeonDao.update(updatedEntity)
                     if (count > 0) {
                         _uiState.update { it.copy(loadedEntity = updatedEntity) }
-                        _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.dungeon_updated))
+                        _uiEvent.send(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_updated))
                     }
                 } catch (e: Exception) {
                     if (e is CancellationException) {
                         throw e
                     }
-                    Log.e("DungeonViewModel", "Error updating dungeon", e)
-                    _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.dungeon_update_error))
+                    Log.e(TAG, LOG_ERROR_UPDATE, e)
+                    _uiEvent.send(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_update_error))
                 }
             } else {
                 val createdTime = getFormattedUtcCreatedTime()
                 val config = state.dungeonConfig
                 val newEntity = DungeonEntity(
-                    dungeonName = "Dungeon_${getFormattedDungeonNameDate()}",
+                    dungeonName = "${DUNGEON_NAME_PREFIX}${getFormattedDungeonNameDate()}",
                     loadedDungeon = state.loadedDungeon ?: emptyList(),
                     loadedRoomDescription = state.loadedRoomDescription,
                     loadedTrapDescription = state.loadedTrapDescription,
@@ -467,14 +357,14 @@ class DungeonViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(dungeonId = newId, loadedEntity = insertedEntity)
                         }
-                        _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.dungeon_saved))
+                        _uiEvent.send(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_saved))
                     }
                 } catch (_: SQLiteConstraintException) {
-                    _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.dungeon_already_saved))
+                    _uiEvent.send(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_already_saved))
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    Log.e("DungeonViewModel", "Error saving dungeon", e)
-                    _uiEvent.send(DungeonUiEvent.ShowToastRes(R.string.dungeon_save_error))
+                    Log.e(TAG, LOG_ERROR_SAVE, e)
+                    _uiEvent.send(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_save_error))
                 }
             }
         }
@@ -483,13 +373,13 @@ class DungeonViewModel @Inject constructor(
     fun onExportClicked(isStorageWritable: Boolean) {
         val state = _uiState.value
         if (state.isExported) {
-            _uiEvent.trySend(DungeonUiEvent.ShowToastRes(R.string.dungeon_already_exported))
+            _uiEvent.trySend(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_already_exported))
             return
         }
         if (isStorageWritable) {
             _uiEvent.trySend(DungeonUiEvent.LaunchExportPicker(ExportManager.DEFAULT_FILE_NAME))
         } else {
-            _uiEvent.trySend(DungeonUiEvent.ShowToastRes(R.string.dungeon_save_error))
+            _uiEvent.trySend(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_save_error))
         }
     }
 
@@ -497,18 +387,18 @@ class DungeonViewModel @Inject constructor(
         if (success) {
             _uiState.update { it.copy(isExported = true) }
         } else {
-            _uiEvent.trySend(DungeonUiEvent.ShowToastRes(R.string.dungeon_save_error))
+            _uiEvent.trySend(DungeonUiEvent.ShowSnackbarRes(R.string.dungeon_save_error))
         }
     }
 
     private fun getFormattedUtcCreatedTime(): String {
-        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+        return DateTimeFormatter.ofPattern(PATTERN_CREATED_TIME, Locale.ROOT)
             .withZone(ZoneOffset.UTC)
             .format(Instant.now())
     }
 
     private fun getFormattedDungeonNameDate(): String {
-        return DateTimeFormatter.ofPattern("yyyy_MM_dd HH:mm:ss", Locale.ROOT)
+        return DateTimeFormatter.ofPattern(PATTERN_NAME_DATE, Locale.ROOT)
             .withZone(ZoneId.systemDefault())
             .format(Instant.now())
     }
@@ -562,6 +452,13 @@ class DungeonViewModel @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "DungeonViewModel"
         private const val KEY_EDIT_POPUP_STATE = "edit_popup_state"
+        private const val DUNGEON_NAME_PREFIX = "Dungeon_"
+        private const val PATTERN_CREATED_TIME = "yyyy-MM-dd HH:mm:ss"
+        private const val PATTERN_NAME_DATE = "yyyy_MM_dd HH:mm:ss"
+        private const val LOG_ERROR_GENERATE = "Error generating dungeon"
+        private const val LOG_ERROR_UPDATE = "Error updating dungeon"
+        private const val LOG_ERROR_SAVE = "Error saving dungeon"
     }
 }

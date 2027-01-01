@@ -47,8 +47,8 @@ class DungeonNoCorridorTest {
             treasureValue = TreasureValue.Standard,
             itemsRarity = ItemRarity.Legendary,
             monsterType = "any",
-            jsonMonster = DungeonHelperTest.readJSON("monsters.json") ?: "",
-            jsonTreasure = DungeonHelperTest.readJSON("treasures.json") ?: ""
+            jsonMonster = DungeonHelperTest.readJSON("monsters.json").orEmpty(),
+            jsonTreasure = DungeonHelperTest.readJSON("treasures.json").orEmpty()
         )
         dungeonNoCorridor = DungeonNoCorridor(800, 800, 15, 15, params, helper)
         dungeonNoCorridor.init()

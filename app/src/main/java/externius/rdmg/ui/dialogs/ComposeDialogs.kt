@@ -199,7 +199,7 @@ fun LoadDungeonsContent(
                             color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Text(
-                                text = summary.dungeonName ?: "",
+                                text = summary.dungeonName.orEmpty(),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(12.dp)

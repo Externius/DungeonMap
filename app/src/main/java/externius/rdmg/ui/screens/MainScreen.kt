@@ -27,6 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -35,7 +37,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -112,7 +116,12 @@ fun MainScreen(
     onDeleteDungeon: (Long) -> Unit = {},
     onSelectDungeon: (Long) -> Unit = {},
     onThemeSelected: (Int) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    val coroutineScope = rememberCoroutineScope()
+    val allDeletedMessage = stringResource(R.string.all_deleted)
+    val selectedDeletedMessage = stringResource(R.string.selected_deleted)
+
     val monsterTypeArray = stringArrayResource(R.array.monster_type_array)
     val monsterTypeList = remember(monsterTypeArray) { monsterTypeArray.toList() }
     val dungeonSizeArray = stringArrayResource(R.array.dungeon_size_array)
@@ -152,8 +161,22 @@ fun MainScreen(
             LoadDungeonsDialog(
                 summaries = dungeonSummaries,
                 onDismiss = { showLoadDialog = false },
-                onDeleteAllConfirm = onDeleteAllDungeons,
-                onDeleteSingleConfirm = onDeleteDungeon,
+                onDeleteAllConfirm = {
+                    onDeleteAllDungeons()
+                    showLoadDialog = false
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(allDeletedMessage)
+                    }
+                },
+                onDeleteSingleConfirm = { id ->
+                    onDeleteDungeon(id)
+                    if (dungeonSummaries.size <= 1) {
+                        showLoadDialog = false
+                    }
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(selectedDeletedMessage)
+                    }
+                },
                 onItemClick = { summary ->
                     showLoadDialog = false
                     onSelectDungeon(summary.id)
@@ -229,6 +252,7 @@ fun MainScreen(
 
     Scaffold(
         modifier = modifier.semantics { testTagsAsResourceId = true },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.app_name)) },
