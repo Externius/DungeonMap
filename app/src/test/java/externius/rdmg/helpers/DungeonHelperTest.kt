@@ -163,7 +163,7 @@ class DungeonHelperTest {
 
     @Test
     fun testParseMonsters_validJson_returnsFilteredList() {
-        val json = readJSON("monsters.json") ?: ""
+        val json = readJSON("monsters.json").orEmpty()
         val monsters = helper.parseMonsters(json, partyLevel = 1, monsterType = "any")
         assertNotNull(monsters)
         assertTrue("Parsed monsters list should not be empty", monsters.isNotEmpty())
@@ -171,7 +171,7 @@ class DungeonHelperTest {
 
     @Test
     fun testParseMonsters_withCommaSeparatedTypes() {
-        val json = readJSON("monsters.json") ?: ""
+        val json = readJSON("monsters.json").orEmpty()
         val monsters = helper.parseMonsters(json, partyLevel = 1, monsterType = "humanoid, beast")
         assertNotNull(monsters)
     }
@@ -184,7 +184,7 @@ class DungeonHelperTest {
 
     @Test
     fun testParseTreasures_validJson_returnsList() {
-        val json = readJSON("treasures.json") ?: ""
+        val json = readJSON("treasures.json").orEmpty()
         val treasures = helper.parseTreasures(json)
         assertNotNull(treasures)
         assertTrue("Parsed treasures list should not be empty", treasures.isNotEmpty())
@@ -198,8 +198,8 @@ class DungeonHelperTest {
 
     @Test
     fun testCreateParams_buildsDungeonParamsWithParsedLists() {
-        val monsterJson = readJSON("monsters.json") ?: ""
-        val treasureJson = readJSON("treasures.json") ?: ""
+        val monsterJson = readJSON("monsters.json").orEmpty()
+        val treasureJson = readJSON("treasures.json").orEmpty()
 
         val params = helper.createParams(
             partyLevel = 2,
@@ -250,7 +250,7 @@ class DungeonHelperTest {
                     JsonResourceLoader.loadFromStream(stream)
                 }
             } catch (ex: Exception) {
-                Log.e("readJSON", ex.message ?: "")
+                Log.e("readJSON", ex.message.orEmpty())
                 null
             }
         }

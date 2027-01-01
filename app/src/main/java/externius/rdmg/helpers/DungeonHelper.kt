@@ -64,8 +64,8 @@ class DungeonHelper @Inject constructor(
         jsonMonster: String?,
         jsonTreasure: String?
     ): DungeonParams {
-        val monsters = parseMonsters(jsonMonster ?: "", partyLevel, monsterType)
-        val treasures = parseTreasures(jsonTreasure ?: "")
+        val monsters = parseMonsters(jsonMonster.orEmpty(), partyLevel, monsterType)
+        val treasures = parseTreasures(jsonTreasure.orEmpty())
         return DungeonParams(
             partyLevel = partyLevel,
             partySize = partySize,

@@ -43,8 +43,8 @@ class DungeonTest {
             treasureValue = TreasureValue.Standard,
             itemsRarity = ItemRarity.Legendary,
             monsterType = "any",
-            jsonMonster = DungeonHelperTest.readJSON("monsters.json") ?: "",
-            jsonTreasure = DungeonHelperTest.readJSON("treasures.json") ?: ""
+            jsonMonster = DungeonHelperTest.readJSON("monsters.json").orEmpty(),
+            jsonTreasure = DungeonHelperTest.readJSON("treasures.json").orEmpty()
         )
         dungeon = Dungeon(800, 800, 15, 10, 15, 15, true, 10, params, helper)
         dungeon.init()

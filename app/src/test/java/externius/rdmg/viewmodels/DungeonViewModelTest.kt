@@ -203,7 +203,7 @@ class DungeonViewModelTest {
     }
 
     @Test
-    fun testSaveDataInsertsNewDungeonAndEmitsToastEvent() = runTest {
+    fun testSaveDataInsertsNewDungeonAndEmitsSnackbarEvent() = runTest {
         viewModel.loadedDungeon = listOf(listOf(DungeonTile(99999, 88888)))
         viewModel.loadedRoomDescription = emptyList()
         viewModel.loadedTrapDescription = emptyList()
@@ -216,8 +216,8 @@ class DungeonViewModelTest {
         assertNotNull(state.loadedEntity)
 
         val event = viewModel.uiEvent.first()
-        assertTrue(event is DungeonUiEvent.ShowToastRes)
-        assertEquals(R.string.dungeon_saved, (event as DungeonUiEvent.ShowToastRes).messageResId)
+        assertTrue(event is DungeonUiEvent.ShowSnackbarRes)
+        assertEquals(R.string.dungeon_saved, (event as DungeonUiEvent.ShowSnackbarRes).messageResId)
     }
 
     @Test
@@ -232,10 +232,10 @@ class DungeonViewModelTest {
 
         viewModel.onExportClicked(isStorageWritable = true)
         val secondEvent = viewModel.uiEvent.first()
-        assertTrue(secondEvent is DungeonUiEvent.ShowToastRes)
+        assertTrue(secondEvent is DungeonUiEvent.ShowSnackbarRes)
         assertEquals(
             R.string.dungeon_already_exported,
-            (secondEvent as DungeonUiEvent.ShowToastRes).messageResId
+            (secondEvent as DungeonUiEvent.ShowSnackbarRes).messageResId
         )
     }
 

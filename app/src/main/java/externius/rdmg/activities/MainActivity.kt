@@ -1,7 +1,6 @@
 package externius.rdmg.activities
 
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,7 +15,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dagger.hilt.android.AndroidEntryPoint
-import externius.rdmg.R
 import externius.rdmg.navigation.Screen
 import externius.rdmg.ui.screens.AboutScreen
 import externius.rdmg.ui.screens.DungeonDestination
@@ -40,7 +38,9 @@ class MainActivity : ComponentActivity() {
             DungeonMapTheme(themeMode = currentThemeMode) {
                 val navController = rememberNavController()
                 val formState by mainViewModel.formState.collectAsStateWithLifecycle()
-                val summaries by mainViewModel.dungeonSummaries.collectAsStateWithLifecycle(initialValue = emptyList())
+                val summaries by mainViewModel.dungeonSummaries.collectAsStateWithLifecycle(
+                    initialValue = emptyList(),
+                )
 
                 NavHost(
                     navController = navController,
@@ -62,22 +62,8 @@ class MainActivity : ComponentActivity() {
                             },
                             dungeonSummaries = summaries,
                             currentThemeMode = currentThemeMode,
-                            onDeleteAllDungeons = {
-                                mainViewModel.deleteAllDungeons()
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    getString(R.string.all_deleted),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            },
-                            onDeleteDungeon = { id ->
-                                mainViewModel.deleteDungeon(id)
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    getString(R.string.selected_deleted),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            },
+                            onDeleteAllDungeons = mainViewModel::deleteAllDungeons,
+                            onDeleteDungeon = mainViewModel::deleteDungeon,
                             onSelectDungeon = { id ->
                                 mainViewModel.selectDungeon(id) {
                                     navController.navigate(Screen.Dungeon(dungeonId = id)) {
@@ -109,6 +95,4 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-
 }

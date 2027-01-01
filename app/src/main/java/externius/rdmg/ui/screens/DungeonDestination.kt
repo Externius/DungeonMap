@@ -5,11 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +27,9 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.createBitmap
 import externius.rdmg.R
-import externius.rdmg.helpers.ClickDebouncer
 import externius.rdmg.helpers.ExportManager
 import externius.rdmg.helpers.RoomPrefixes
+import externius.rdmg.helpers.rememberClickDebouncer
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
@@ -46,6 +46,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.min
+
+private const val TAG = "DungeonDestination"
+private const val PREFIX_ROAMING_MONSTER_UNDERSCORE = "ROAMING_MONSTER"
+private const val PREFIX_ROAMING_MONSTER_SPACE = "ROAMING MONSTER"
+private const val PREFIX_TRAP = "TRAP"
+private const val PREFIX_ROOM = "ROOM"
+private const val TITLE_ROAMING_MONSTER = "Roaming Monster #"
+private const val TITLE_TRAP = "Trap #"
+private const val TITLE_ROOM = "Room #"
 
 @Composable
 fun DungeonDestination(
@@ -65,8 +74,9 @@ fun DungeonDestination(
     val monsterDetailsLabel = stringResource(R.string.monster_details_section)
     val entryLocationDetails = stringResource(R.string.entry_location_details)
 
-    val actionDebouncer = remember { ClickDebouncer() }
-    val tileTapDebouncer = remember { ClickDebouncer() }
+    val actionDebouncer = rememberClickDebouncer()
+    val tileTapDebouncer = rememberClickDebouncer()
+    val snackbarHostState = remember { SnackbarHostState() }
     var detailsDialogState by remember { mutableStateOf<RoomDetailsState?>(null) }
 
     val dungeonMapView = rememberDungeonMapState()
@@ -88,7 +98,7 @@ fun DungeonDestination(
         }
 
         val exportActivityResultLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.CreateDocument(ExportManager.MIME_TYPE_HTML)
+            contract = ActivityResultContracts.CreateDocument(ExportManager.MIME_TYPE_HTML),
         ) { uri: Uri? ->
             if (uri != null) {
                 val state = viewModel.uiState.value
@@ -116,24 +126,20 @@ fun DungeonDestination(
         LaunchedEffect(viewModel) {
             viewModel.uiEvent.collect { event ->
                 when (event) {
-                    is DungeonUiEvent.ShowToastRes -> {
-                        Toast.makeText(
-                            context,
-                            event.messageResId,
-                            Toast.LENGTH_SHORT
-                        ).show()
+                    is DungeonUiEvent.ShowSnackbarRes -> {
+                        val message =
+                            context.applicationContext.resources.getString(event.messageResId)
+                        snackbarHostState.showSnackbar(message)
                     }
 
                     is DungeonUiEvent.LaunchExportPicker -> {
                         try {
                             exportActivityResultLauncher.launch(event.defaultFileName)
                         } catch (e: Exception) {
-                            Log.e("DungeonDestination", "Failed to launch document picker", e)
-                            Toast.makeText(
-                                context,
-                                R.string.export_error_no_app,
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            Log.e(TAG, "Failed to launch document picker", e)
+                            val errorMessage =
+                                context.applicationContext.resources.getString(R.string.export_error_no_app)
+                            snackbarHostState.showSnackbar(errorMessage)
                         }
                     }
                 }
@@ -210,28 +216,28 @@ fun DungeonDestination(
             val cleaned = rawTitle.replace("\n", " ").replace("#", " ").trim()
             val upper = cleaned.uppercase()
             val roamingPrefix = when {
-                upper.startsWith("ROAMING_MONSTER") -> "ROAMING_MONSTER"
-                upper.startsWith("ROAMING MONSTER") -> "ROAMING MONSTER"
+                upper.startsWith(PREFIX_ROAMING_MONSTER_UNDERSCORE) -> PREFIX_ROAMING_MONSTER_UNDERSCORE
+                upper.startsWith(PREFIX_ROAMING_MONSTER_SPACE) -> PREFIX_ROAMING_MONSTER_SPACE
                 else -> null
             }
             return when {
                 roamingPrefix != null -> {
                     val num = cleaned.substring(roamingPrefix.length).trim()
                     if (num.endsWith("S", ignoreCase = true)) {
-                        "Roaming Monster #" + num.dropLast(1).trim()
+                        TITLE_ROAMING_MONSTER + num.dropLast(1).trim()
                     } else if (num.startsWith("S", ignoreCase = true)) {
-                        "Roaming Monster #" + num.substring(1).trim()
+                        TITLE_ROAMING_MONSTER + num.substring(1).trim()
                     } else {
                         "Roaming Monster $num"
                     }
                 }
 
-                upper.startsWith("TRAP") -> {
-                    "Trap #" + cleaned.substring(4).trim()
+                upper.startsWith(PREFIX_TRAP) -> {
+                    TITLE_TRAP + cleaned.substring(PREFIX_TRAP.length).trim()
                 }
 
-                upper.startsWith("ROOM") -> {
-                    "Room #" + cleaned.substring(4).trim()
+                upper.startsWith(PREFIX_ROOM) -> {
+                    TITLE_ROOM + cleaned.substring(PREFIX_ROOM.length).trim()
                 }
 
                 else -> cleaned
@@ -266,7 +272,7 @@ fun DungeonDestination(
                             if ((xIndex in dungeon.indices) && (yIndex in dungeon[0].indices)) {
                                 val texture = dungeon[xIndex][yIndex].texture
                                 val index = dungeon[xIndex][yIndex].index
-                                val desc = dungeon[xIndex][yIndex].description ?: ""
+                                val desc = dungeon[xIndex][yIndex].description.orEmpty()
 
                                 if (isLongPress) {
                                     when (texture) {
@@ -305,9 +311,13 @@ fun DungeonDestination(
                                             }
                                         }
 
-                                        Textures.DOOR, Textures.DOOR_LOCKED, Textures.DOOR_TRAPPED,
-                                        Textures.NO_CORRIDOR_DOOR, Textures.NO_CORRIDOR_DOOR_LOCKED,
-                                        Textures.NO_CORRIDOR_DOOR_TRAPPED -> {
+                                        Textures.DOOR,
+                                        Textures.DOOR_LOCKED,
+                                        Textures.DOOR_TRAPPED,
+                                        Textures.NO_CORRIDOR_DOOR,
+                                        Textures.NO_CORRIDOR_DOOR_LOCKED,
+                                        Textures.NO_CORRIDOR_DOOR_TRAPPED,
+                                            -> {
                                             val start = desc.indexOf(':')
                                             val end = desc.indexOf('(')
                                             if (start >= 0 && end >= 0) {
@@ -371,18 +381,19 @@ fun DungeonDestination(
             modifier = modifier,
             onBackClick = onBackClick,
             onSaveClick = {
-                if (actionDebouncer.canProcess()) viewModel.saveData()
+                actionDebouncer.process { viewModel.saveData() }
             },
             onGenerateClick = {
-                if (actionDebouncer.canProcess()) viewModel.generateDungeon(area)
+                actionDebouncer.process { viewModel.generateDungeon(area) }
             },
             onExportClick = {
-                if (actionDebouncer.canProcess()) {
+                actionDebouncer.process {
                     viewModel.onExportClicked(
                         ExportManager.isStorageWritableAndHasSpace(context)
                     )
                 }
             },
+            snackbarHostState = snackbarHostState,
             onItemClick = { index, texture ->
                 when (texture) {
                     Textures.ROOM -> {

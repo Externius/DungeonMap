@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -97,6 +99,7 @@ fun DungeonScreen(
     onUpdateMonsterText: (String) -> Unit = {},
     onUpdateTreasureText: (String) -> Unit = {},
     onUpdateDescriptionText: (String) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     detailsDialogState?.let { details ->
         Dialog(onDismissRequest = onDismissDetailsDialog) {
@@ -121,11 +124,11 @@ fun DungeonScreen(
                     val room = uiState.loadedRoomDescription?.getOrNull(index)
                     if (room != null) {
                         RoomEditContent(
-                            roomName = room.name ?: "",
-                            initialMonsters = popupState.monsterText ?: (room.monster
-                                ?: "").stripMonsterPrefix(),
-                            initialTreasures = popupState.treasureText ?: (room.treasure
-                                ?: "").stripTreasurePrefix(),
+                            roomName = room.name.orEmpty(),
+                            initialMonsters = popupState.monsterText ?: room.monster.orEmpty()
+                                .stripMonsterPrefix(),
+                            initialTreasures = popupState.treasureText ?: room.treasure.orEmpty()
+                                .stripTreasurePrefix(),
                             onSave = { monsters, treasures ->
                                 onSaveRoomEdit(index, room, monsters, treasures)
                             },
@@ -140,9 +143,9 @@ fun DungeonScreen(
                     val trap = uiState.loadedTrapDescription?.getOrNull(index)
                     if (trap != null) {
                         TrapEditContent(
-                            title = trap.name ?: "",
-                            initialDescription = popupState.descriptionText ?: (trap.description
-                                ?: ""),
+                            title = trap.name.orEmpty(),
+                            initialDescription = popupState.descriptionText
+                                ?: trap.description.orEmpty(),
                             onSave = { newDesc ->
                                 onSaveTrapEdit(index, trap, newDesc)
                             },
@@ -156,9 +159,9 @@ fun DungeonScreen(
                     val monster = uiState.loadedRoamingMonsterDescription?.getOrNull(index)
                     if (monster != null) {
                         TrapEditContent(
-                            title = monster.name ?: "",
-                            initialDescription = popupState.descriptionText ?: (monster.description
-                                ?: ""),
+                            title = monster.name.orEmpty(),
+                            initialDescription = popupState.descriptionText
+                                ?: monster.description.orEmpty(),
                             onSave = { newDesc ->
                                 onSaveRoamingMonsterEdit(index, monster, newDesc)
                             },
@@ -174,6 +177,7 @@ fun DungeonScreen(
     }
     Scaffold(
         modifier = modifier.semantics { testTagsAsResourceId = true },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.app_name)) },
@@ -324,7 +328,7 @@ fun DungeonScreen(
 
                             is DescriptionItem.Trap -> {
                                 DescriptionCardItem(
-                                    title = item.trap.name ?: "",
+                                    title = item.trap.name.orEmpty(),
                                     description = item.trap.description?.replace("\n", ""),
                                     onClick = { onItemClick(item.index, Textures.TRAP) },
                                     onLongClick = { onItemLongClick(item.index, Textures.TRAP) }
@@ -333,7 +337,7 @@ fun DungeonScreen(
 
                             is DescriptionItem.Monster -> {
                                 DescriptionCardItem(
-                                    title = item.monster.name ?: "",
+                                    title = item.monster.name.orEmpty(),
                                     description = item.monster.description,
                                     onClick = { onItemClick(item.index, Textures.ROAMING_MONSTER) },
                                     onLongClick = {
@@ -445,7 +449,7 @@ fun RoomCardItem(
                     .padding(8.dp)
             ) {
                 Text(
-                    text = room.name ?: "",
+                    text = room.name.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
