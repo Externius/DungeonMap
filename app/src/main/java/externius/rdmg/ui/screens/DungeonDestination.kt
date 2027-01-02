@@ -388,9 +388,10 @@ fun DungeonDestination(
             },
             onExportClick = {
                 actionDebouncer.process {
-                    viewModel.onExportClicked(
-                        ExportManager.isStorageWritableAndHasSpace(context)
-                    )
+                    scope.launch(Dispatchers.IO) {
+                        val isWritable = ExportManager.isStorageWritableAndHasSpace(context)
+                        viewModel.onExportClicked(isWritable)
+                    }
                 }
             },
             snackbarHostState = snackbarHostState,

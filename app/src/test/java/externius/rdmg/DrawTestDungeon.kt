@@ -5,14 +5,14 @@ import externius.rdmg.models.enums.Textures
 
 internal object DrawTestDungeon {
 
-    fun draw(dungeonTiles: Array<Array<DungeonTile>>) {
+    fun draw(dungeonTiles: List<List<DungeonTile>>) {
         for (row in dungeonTiles) {
             printRow(row)
         }
         println()
     }
 
-    private fun printRow(row: Array<DungeonTile>) {
+    private fun printRow(row: List<DungeonTile>) {
         for (i in row) {
             when (i.texture) {
                 Textures.EDGE -> print("X")

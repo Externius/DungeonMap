@@ -71,7 +71,7 @@ class DungeonTest {
         dungeon.addEntryPoint()
         println(name.methodName)
         DrawTestDungeon.draw(dungeon.dungeonTiles)
-        val dungeonList = DungeonHelperTest.twoDArrayToList(dungeon.dungeonTiles)
+        val dungeonList = DungeonHelperTest.twoDListToList(dungeon.dungeonTiles)
         assertThat(
             dungeonList,
             hasItem(hasProperty<DungeonTile>("texture", equalTo(Textures.ENTRY)))
@@ -85,7 +85,7 @@ class DungeonTest {
         dungeon.generateCorridors()
         println(name.methodName)
         DrawTestDungeon.draw(dungeon.dungeonTiles)
-        val dungeonList = DungeonHelperTest.twoDArrayToList(dungeon.dungeonTiles)
+        val dungeonList = DungeonHelperTest.twoDListToList(dungeon.dungeonTiles)
         assertThat(
             dungeonList,
             hasItem(hasProperty<DungeonTile>("texture", equalTo(Textures.CORRIDOR)))
@@ -100,7 +100,7 @@ class DungeonTest {
         dungeon.addDeadEnds()
         println(name.methodName)
         DrawTestDungeon.draw(dungeon.dungeonTiles)
-        val dungeonList = DungeonHelperTest.twoDArrayToList(dungeon.dungeonTiles)
+        val dungeonList = DungeonHelperTest.twoDListToList(dungeon.dungeonTiles)
         assertThat(
             dungeonList,
             hasItem(hasProperty<DungeonTile>("texture", equalTo(Textures.CORRIDOR)))
@@ -116,7 +116,7 @@ class DungeonTest {
         dungeon.addCorridorItem(2, Dungeon.Item.TRAP)
         println(name.methodName)
         DrawTestDungeon.draw(dungeon.dungeonTiles)
-        val dungeonList = DungeonHelperTest.twoDArrayToList(dungeon.dungeonTiles)
+        val dungeonList = DungeonHelperTest.twoDListToList(dungeon.dungeonTiles)
         assertThat(
             dungeonList,
             hasItem(hasProperty<DungeonTile>("texture", equalTo(Textures.TRAP)))
@@ -132,7 +132,7 @@ class DungeonTest {
         dungeon.addCorridorItem(2, Dungeon.Item.ROAMING_MONSTER)
         println(name.methodName)
         DrawTestDungeon.draw(dungeon.dungeonTiles)
-        val dungeonList = DungeonHelperTest.twoDArrayToList(dungeon.dungeonTiles)
+        val dungeonList = DungeonHelperTest.twoDListToList(dungeon.dungeonTiles)
         assertThat(
             dungeonList,
             hasItem(hasProperty<DungeonTile>("texture", equalTo(Textures.ROAMING_MONSTER)))

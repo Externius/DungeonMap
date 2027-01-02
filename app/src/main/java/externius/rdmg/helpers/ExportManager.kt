@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.storage.StorageManager
 import android.util.Log
+import androidx.annotation.WorkerThread
 import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
@@ -35,6 +36,7 @@ object ExportManager {
         }
     }
 
+    @WorkerThread
     fun isStorageWritableAndHasSpace(context: Context): Boolean {
         val storageDir = context.getExternalFilesDir(null) ?: context.filesDir
         val usableBytes = try {

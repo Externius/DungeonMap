@@ -1,6 +1,5 @@
 package externius.rdmg.helpers
 
-import android.util.Log
 import externius.rdmg.activities.MainActivity
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
@@ -84,7 +83,7 @@ class DungeonHelperTest {
             null
         )
         val dungeon = getTiles()
-        val trapDescription = ArrayList<TrapDescription>()
+        val trapDescription = mutableListOf<TrapDescription>()
         for (i in 0 until 3) {
             helper.addTrapDescription(
                 dungeon,
@@ -130,8 +129,8 @@ class DungeonHelperTest {
             null
         )
         val dungeon = getTiles()
-        val roomDescription = ArrayList<RoomDescription>()
-        val doors = ArrayList<DungeonTile>()
+        val roomDescription = mutableListOf<RoomDescription>()
+        val doors = mutableListOf<DungeonTile>()
         doors.add(DungeonTile(3, 3, 50, 50, 50, 50))
         dungeon[3][3].texture = Textures.DOOR
         dungeon[3][4].texture = Textures.ROOM
@@ -218,28 +217,26 @@ class DungeonHelperTest {
         assertTrue(params.treasureList.isNotEmpty())
     }
 
-    private fun getTiles(): Array<Array<DungeonTile>> {
+    private fun getTiles(): List<List<DungeonTile>> {
         val max = 22
-        val dungeon = Array(max) { i ->
-            Array(max) { j ->
-                DungeonTile(i, j)
-            }
-        }
         val imgSizeX = 20
         val imgSizeY = 20
-        for (i in 1 until max - 1) {
-            for (j in 1 until max - 1) {
-                dungeon[i][j] = DungeonTile(
-                    i,
-                    j,
-                    (j - 1) * imgSizeX,
-                    (i - 1) * imgSizeY,
-                    imgSizeX,
-                    imgSizeY
-                )
+        return List(max) { i ->
+            List(max) { j ->
+                if (i in 1 until max - 1 && j in 1 until max - 1) {
+                    DungeonTile(
+                        i,
+                        j,
+                        (j - 1) * imgSizeX,
+                        (i - 1) * imgSizeY,
+                        imgSizeX,
+                        imgSizeY
+                    )
+                } else {
+                    DungeonTile(i, j)
+                }
             }
         }
-        return dungeon
     }
 
     companion object {
@@ -250,17 +247,13 @@ class DungeonHelperTest {
                     JsonResourceLoader.loadFromStream(stream)
                 }
             } catch (ex: Exception) {
-                Log.e("readJSON", ex.message.orEmpty())
+                System.err.println("readJSON: ${ex.message}")
                 null
             }
         }
 
-        fun <T> twoDArrayToList(twoDArray: Array<Array<T>>): List<T> {
-            val list = ArrayList<T>()
-            for (array in twoDArray) {
-                list.addAll(array)
-            }
-            return list
+        fun <T> twoDListToList(twoDList: List<List<T>>): List<T> {
+            return twoDList.flatten()
         }
     }
 }

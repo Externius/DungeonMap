@@ -17,7 +17,7 @@ class DungeonNoCorridor(
     dungeonSize: Int,
     roomSizePercent: Int,
     params: DungeonParams = DungeonParams(),
-    dungeonHelper: DungeonHelper
+    dungeonHelper: DungeonHelper,
 ) : Dungeon(
     dungeonWidth = dungeonWidth,
     dungeonHeight = dungeonHeight,
@@ -28,28 +28,26 @@ class DungeonNoCorridor(
     hasDeadEnds = false,
     roamingPercent = 0,
     params = params,
-    dungeonHelper = dungeonHelper
+    dungeonHelper = dungeonHelper,
 ) {
-    var openDoorList: MutableList<DungeonTile> = ArrayList()
+    var openDoorList: MutableList<DungeonTile> = mutableListOf()
         private set
-    private var edgeTileList: MutableList<DungeonTile> = ArrayList()
-    private var roomStart: MutableList<DungeonTile> = ArrayList()
+    private var edgeTileList: MutableList<DungeonTile> = mutableListOf()
+    private var roomStart: MutableList<DungeonTile> = mutableListOf()
 
     override fun init() {
         val imgSizeX = dungeonWidth / dungeonSize
         val imgSizeY = dungeonHeight / dungeonSize
         roomSize = (dungeonSize.toFloat() / 100 * roomSizePercent).roundToInt()
-        roomDescription = ArrayList()
+        roomDescription = mutableListOf()
         dungeonSize += 2 // because of boundaries
-        dungeonTiles = Array(dungeonSize) { i ->
-            Array(dungeonSize) { j ->
-                DungeonTile(i, j)
-            }
-        }
-        for (i in 1 until dungeonSize - 1) { // set drawing area
-            for (j in 1 until dungeonSize - 1) {
-                dungeonTiles[i][j] =
+        dungeonTiles = List(dungeonSize) { i ->
+            List(dungeonSize) { j ->
+                if (i in 1 until dungeonSize - 1 && j in 1 until dungeonSize - 1) {
                     DungeonTile(i, j, (j - 1) * imgSizeX, (i - 1) * imgSizeY, imgSizeX, imgSizeY)
+                } else {
+                    DungeonTile(i, j)
+                }
             }
         }
     }
@@ -63,8 +61,8 @@ class DungeonNoCorridor(
     }
 
     fun addFirstRoom() {
-        roomStart = ArrayList()
-        openDoorList = ArrayList()
+        roomStart = mutableListOf()
+        openDoorList = mutableListOf()
         val x = dungeonHelper.getRandomInt(5, dungeonTiles.size - (roomSize + 4))
         val y = dungeonHelper.getRandomInt(5, dungeonTiles.size - (roomSize + 4))
         val right = dungeonHelper.getRandomInt(2, roomSize + 1)
@@ -113,7 +111,7 @@ class DungeonNoCorridor(
         dungeonTiles[x][y].texture = Textures.ENTRY
     }
 
-    private fun checkEdges(dungeonTiles: Array<Array<DungeonTile>>, x: Int, y: Int): Boolean {
+    private fun checkEdges(dungeonTiles: List<List<DungeonTile>>, x: Int, y: Int): Boolean {
         return dungeonTiles[x][y - 1].texture == Textures.ROOM || dungeonTiles[x][y + 1].texture == Textures.ROOM || dungeonTiles[x + 1][y].texture == Textures.ROOM || dungeonTiles[x - 1][y].texture == Textures.ROOM
     }
 
@@ -145,7 +143,7 @@ class DungeonNoCorridor(
     }
 
     private fun fillLeftRight(x: Int, y: Int, down: Int, right: Int) {
-        edgeTileList = ArrayList()
+        edgeTileList = mutableListOf()
         if (right < 0) {
             for (i in right + 1 until 1) {
                 fillVertical(x, y + i, down)
@@ -165,8 +163,8 @@ class DungeonNoCorridor(
         cleanDoorList()
         setDoorsDescriptions()
         for (room in roomStart) {
-            val openList = ArrayList<DungeonTile>()
-            val closedList = ArrayList<DungeonTile>()
+            val openList = mutableListOf<DungeonTile>()
+            val closedList = mutableListOf<DungeonTile>()
             var start = room
             addToClosedList(closedList, start)
             addToOpen(start, openList, closedList)
@@ -225,7 +223,7 @@ class DungeonNoCorridor(
     }
 
     private fun cleanDoorList() {
-        val toDelete = ArrayList<DungeonTile>()
+        val toDelete = mutableListOf<DungeonTile>()
         for (door in doors) {
             if (door.texture == Textures.ROOM_EDGE) {
                 toDelete.add(door)
@@ -305,7 +303,7 @@ class DungeonNoCorridor(
     }
 
     private fun fillUpDown(x: Int, y: Int, down: Int, right: Int) {
-        edgeTileList = ArrayList()
+        edgeTileList = mutableListOf()
         if (down < 0) {
             for (i in down + 1 until 1) {
                 fillHorizontal(x + i, y, right)
@@ -356,7 +354,7 @@ class DungeonNoCorridor(
     }
 
     private fun cleanEdgeTileList() {
-        val toDelete = ArrayList<DungeonTile>()
+        val toDelete = mutableListOf<DungeonTile>()
         for (tile in edgeTileList) {
             if (checkRooms(tile.i, tile.j)) {
                 toDelete.add(tile)

@@ -262,7 +262,7 @@ class DungeonViewModel @Inject constructor(
                     )
                     dungeon.generate()
                     DungeonGenerationResult(
-                        tiles = dungeon.dungeonTiles.map { row -> row.toList() },
+                        tiles = dungeon.dungeonTiles,
                         rooms = dungeon.roomDescription,
                         traps = dungeon.trapDescription,
                         monsters = dungeon.roamingMonsterDescriptions
@@ -274,7 +274,7 @@ class DungeonViewModel @Inject constructor(
                     )
                     dungeonNoCorridor.generate()
                     DungeonGenerationResult(
-                        tiles = dungeonNoCorridor.dungeonTiles.map { row -> row.toList() },
+                        tiles = dungeonNoCorridor.dungeonTiles,
                         rooms = dungeonNoCorridor.roomDescription,
                         traps = emptyList(),
                         monsters = emptyList()

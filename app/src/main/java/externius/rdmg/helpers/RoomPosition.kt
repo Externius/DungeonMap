@@ -11,7 +11,7 @@ data class RoomPositions(
 )
 
 object RoomPosition {
-    fun checkRoomPosition(dungeon: Array<Array<DungeonTile>>, x: Int, y: Int): RoomPositions {
+    fun checkRoomPosition(dungeon: List<List<DungeonTile>>, x: Int, y: Int): RoomPositions {
         return RoomPositions(
             isUp = dungeon[x - 1][y].texture == Textures.ROOM,
             isDown = dungeon[x + 1][y].texture == Textures.ROOM,

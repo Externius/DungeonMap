@@ -82,7 +82,7 @@ object Door {
     }
 
     fun getDoorDescription(
-        dungeon: Array<Array<DungeonTile>>,
+        dungeon: List<List<DungeonTile>>,
         doorList: List<DungeonTile>,
         dungeonDifficulty: DungeonDifficulty,
         partyLevel: Int,
@@ -134,7 +134,7 @@ object Door {
     }
 
     fun getNCDoorDescription(
-        dungeon: Array<Array<DungeonTile>>,
+        dungeon: List<List<DungeonTile>>,
         closedList: List<DungeonTile>
     ): String {
         val counters = DoorCounters()
@@ -160,7 +160,7 @@ object Door {
         return sb.toString()
     }
 
-    fun checkNCDoor(dungeon: Array<Array<DungeonTile>>, x: Int, y: Int): Boolean {
+    fun checkNCDoor(dungeon: List<List<DungeonTile>>, x: Int, y: Int): Boolean {
         val tex = dungeon[x][y].texture
         return tex == Textures.NO_CORRIDOR_DOOR || tex == Textures.NO_CORRIDOR_DOOR_LOCKED || tex == Textures.NO_CORRIDOR_DOOR_TRAPPED
     }
