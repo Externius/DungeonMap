@@ -7,8 +7,6 @@ import externius.rdmg.models.RoamingMonsterDescription
 import externius.rdmg.models.RoomDescription
 import externius.rdmg.models.TrapDescription
 import externius.rdmg.models.enums.Textures
-import kotlinx.serialization.json.Json
-import kotlin.random.Random
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -22,29 +20,22 @@ open class Dungeon(
     private val hasDeadEnds: Boolean = false,
     private val roamingPercent: Int = 0,
     var params: DungeonParams = DungeonParams(),
-    protected val dungeonHelper: DungeonHelper
+    protected val dungeonHelper: DungeonHelper,
 ) {
-    val rooms: MutableList<DungeonTile> = ArrayList()
-    lateinit var dungeonTiles: Array<Array<DungeonTile>>
-    var roomDescription: MutableList<RoomDescription> = ArrayList()
+    val rooms: MutableList<DungeonTile> = mutableListOf()
+    lateinit var dungeonTiles: List<List<DungeonTile>>
+    var roomDescription: MutableList<RoomDescription> = mutableListOf()
     var roomSize: Int = 0
-    var doors: MutableList<DungeonTile> = ArrayList()
-    private var result: MutableList<DungeonTile> = ArrayList()
-    private var corridors: MutableList<DungeonTile> = ArrayList()
-    var trapDescription: MutableList<TrapDescription> = ArrayList()
+    var doors: MutableList<DungeonTile> = mutableListOf()
+    private var result: MutableList<DungeonTile> = mutableListOf()
+    private var corridors: MutableList<DungeonTile> = mutableListOf()
+    var trapDescription: MutableList<TrapDescription> = mutableListOf()
         private set
-    var roamingMonsterDescriptions: MutableList<RoamingMonsterDescription> = ArrayList()
+    var roamingMonsterDescriptions: MutableList<RoamingMonsterDescription> = mutableListOf()
         private set
     private var trapCount: Int = 0
     private var roamingCount: Int = 0
     private var roomCount: Int = 0
-
-    constructor() : this(
-        dungeonHelper = DungeonHelper(
-            Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true },
-            Random.Default
-        )
-    )
 
     open fun generate() {
         init()
@@ -59,27 +50,25 @@ open class Dungeon(
     }
 
     open fun init() {
-        corridors = ArrayList()
+        corridors = mutableListOf()
         val imgSizeX = dungeonWidth / dungeonSize
         val imgSizeY = dungeonHeight / dungeonSize
         roomCount = ((dungeonSize.toFloat() / 100) * roomDensity.toFloat()).roundToInt()
         roomSize =
             ((dungeonSize - (dungeonSize * 0.35f).roundToInt()).toFloat() / 100 * roomSizePercent).roundToInt()
-        roomDescription = ArrayList()
-        trapDescription = ArrayList()
-        roamingMonsterDescriptions = ArrayList()
+        roomDescription = mutableListOf()
+        trapDescription = mutableListOf()
+        roamingMonsterDescriptions = mutableListOf()
         trapCount = dungeonSize * trapPercent / 100
         roamingCount = dungeonSize * roamingPercent / 100
         dungeonSize += 2 // because of boundaries
-        dungeonTiles = Array(dungeonSize) { i ->
-            Array(dungeonSize) { j ->
-                DungeonTile(i, j)
-            }
-        }
-        for (i in 1 until dungeonSize - 1) { // set drawing area
-            for (j in 1 until dungeonSize - 1) {
-                dungeonTiles[i][j] =
+        dungeonTiles = List(dungeonSize) { i ->
+            List(dungeonSize) { j ->
+                if (i in 1 until dungeonSize - 1 && j in 1 until dungeonSize - 1) {
                     DungeonTile(i, j, (j - 1) * imgSizeX, (i - 1) * imgSizeY, imgSizeX, imgSizeY)
+                } else {
+                    DungeonTile(i, j)
+                }
             }
         }
     }
@@ -135,7 +124,7 @@ open class Dungeon(
         if (doors.isEmpty()) return
         val firstDoor = doors[0]
         for (end in deadEnds) {
-            doors = ArrayList()
+            doors = mutableListOf()
             doors.add(firstDoor)
             doors.add(end)
             generateCorridors()
@@ -145,13 +134,13 @@ open class Dungeon(
     private fun generateDeadEnds(): List<DungeonTile> {
         val count = roomCount / 2
         var deadEndsCount = 0
-        val deadEnds = ArrayList<DungeonTile>()
-        val croppedDungeonTiles = Array(dungeonTiles.size - 4) { i ->
-            Array(dungeonTiles.size - 4) { j ->
+        val deadEnds = mutableListOf<DungeonTile>()
+        val croppedDungeonTiles = List(dungeonTiles.size - 4) { i ->
+            List(dungeonTiles.size - 4) { j ->
                 dungeonTiles[i + 2][j + 2]
             }
         }
-        val dungeonList = twoDArrayToList(croppedDungeonTiles)
+        val dungeonList = croppedDungeonTiles.flatten().toMutableList()
         dungeonList.removeAll(rooms)
         dungeonList.removeAll(doors)
         dungeonList.removeAll(corridors)
@@ -167,14 +156,6 @@ open class Dungeon(
             maxAttempt--
         } while (count != deadEndsCount && maxAttempt > 0)
         return deadEnds
-    }
-
-    private fun <T> twoDArrayToList(twoDArray: Array<Array<T>>): MutableList<T> {
-        val list = ArrayList<T>()
-        for (array in twoDArray) {
-            list.addAll(array)
-        }
-        return list
     }
 
     private fun checkTileForDeadEnd(x: Int, y: Int): Boolean {
@@ -203,9 +184,9 @@ open class Dungeon(
 
     open fun generateCorridors() {
         for (d in 0 until doors.size - 1) {
-            result = ArrayList()
-            val openList = ArrayList<DungeonTile>()
-            val closedList = ArrayList<DungeonTile>()
+            result = mutableListOf()
+            val openList = mutableListOf<DungeonTile>()
+            val closedList = mutableListOf<DungeonTile>()
             var start = doors[d]
             val end = doors[d + 1]
             for (i in 1 until dungeonTiles.size - 1) {
@@ -368,7 +349,7 @@ open class Dungeon(
             addDoor(x, y, down, right)
         }
         val newSize = doors.size
-        val currentDoors = ArrayList(doors.subList(currentSize, newSize))
+        val currentDoors = doors.subList(currentSize, newSize).toList()
         dungeonHelper.addRoomDescription(dungeonTiles, x, y, roomDescription, currentDoors, params)
     }
 

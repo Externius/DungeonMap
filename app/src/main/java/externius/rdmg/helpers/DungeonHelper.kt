@@ -1,6 +1,5 @@
 package externius.rdmg.helpers
 
-import android.util.Log
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,7 +26,6 @@ class DungeonHelper @Inject constructor(
     private val random: Random,
 ) {
     companion object {
-        private const val TAG = "DungeonHelper"
         private const val DEFAULT_CR = "0"
         private const val MONSTER_TYPE_DELIMITER = ","
         private const val CR_RATIO_SEPARATOR = '/'
@@ -38,7 +36,7 @@ class DungeonHelper @Inject constructor(
         val list: List<Monster> = try {
             json.decodeFromString<List<Monster>>(jsonMonster)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse monsters JSON", e)
+            System.err.println("DungeonHelper: Failed to parse monsters JSON: ${e.message}")
             emptyList()
         }
         return filterMonsters(list, partyLevel, monsterType)
@@ -49,7 +47,7 @@ class DungeonHelper @Inject constructor(
         return try {
             json.decodeFromString<List<Treasures>>(jsonTreasure)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse treasures JSON", e)
+            System.err.println("DungeonHelper: Failed to parse treasures JSON: ${e.message}")
             emptyList()
         }
     }
@@ -140,7 +138,7 @@ class DungeonHelper @Inject constructor(
     }
 
     fun addRoamingMonsterDescription(
-        dungeon: Array<Array<DungeonTile>>,
+        dungeon: List<List<DungeonTile>>,
         x: Int,
         y: Int,
         roamingMonsterDescription: MutableList<RoamingMonsterDescription>,
@@ -157,7 +155,7 @@ class DungeonHelper @Inject constructor(
     }
 
     fun addTrapDescription(
-        dungeon: Array<Array<DungeonTile>>,
+        dungeon: List<List<DungeonTile>>,
         x: Int,
         y: Int,
         trapDescription: MutableList<TrapDescription>,
@@ -175,7 +173,7 @@ class DungeonHelper @Inject constructor(
     }
 
     fun addRoomDescription(
-        dungeon: Array<Array<DungeonTile>>,
+        dungeon: List<List<DungeonTile>>,
         x: Int,
         y: Int,
         roomDescription: MutableList<RoomDescription>,
@@ -201,7 +199,7 @@ class DungeonHelper @Inject constructor(
     }
 
     fun addNCRoomDescription(
-        dungeon: Array<Array<DungeonTile>>,
+        dungeon: List<List<DungeonTile>>,
         x: Int,
         y: Int,
         roomDescription: MutableList<RoomDescription>,

@@ -100,7 +100,7 @@ class DungeonNoCorridorTest {
         dungeonNoCorridor.addEntryPoint()
         println(name.methodName)
         DrawTestDungeon.draw(dungeonNoCorridor.dungeonTiles)
-        val dungeonList = DungeonHelperTest.twoDArrayToList(dungeonNoCorridor.dungeonTiles)
+        val dungeonList = DungeonHelperTest.twoDListToList(dungeonNoCorridor.dungeonTiles)
         assertThat(
             dungeonList,
             hasItem(hasProperty<DungeonTile>("texture", equalTo(Textures.ENTRY)))

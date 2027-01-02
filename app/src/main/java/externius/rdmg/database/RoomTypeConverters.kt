@@ -1,6 +1,5 @@
 package externius.rdmg.database
 
-import android.util.Log
 import androidx.room.TypeConverter
 import externius.rdmg.models.DungeonTile
 import externius.rdmg.models.RoamingMonsterDescription
@@ -12,8 +11,6 @@ class RoomTypeConverters(
     private val json: Json = defaultJson,
 ) {
     companion object {
-        private const val TAG = "RoomTypeConverters"
-
         val defaultJson: Json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true
@@ -30,7 +27,7 @@ class RoomTypeConverters(
     fun toDungeonTileList(jsonString: String?): List<List<DungeonTile>> {
         if (jsonString.isNullOrBlank()) return emptyList()
         return runCatching { json.decodeFromString<List<List<DungeonTile>>>(jsonString) }
-            .onFailure { Log.e(TAG, "Failed to deserialize dungeon tiles", it) }
+            .onFailure { System.err.println("RoomTypeConverters: Failed to deserialize dungeon tiles: ${it.message}") }
             .getOrDefault(emptyList())
     }
 
@@ -43,13 +40,7 @@ class RoomTypeConverters(
     fun toRoomDescriptionList(jsonString: String?): List<RoomDescription>? {
         if (jsonString.isNullOrBlank()) return null
         return runCatching { json.decodeFromString<List<RoomDescription>>(jsonString) }
-            .onFailure {
-                Log.e(
-                    TAG,
-                    "Failed to deserialize room descriptions",
-                    it,
-                )
-            }
+            .onFailure { System.err.println("RoomTypeConverters: Failed to deserialize room descriptions: ${it.message}") }
             .getOrNull()
     }
 
@@ -62,13 +53,7 @@ class RoomTypeConverters(
     fun toTrapDescriptionList(jsonString: String?): List<TrapDescription>? {
         if (jsonString.isNullOrBlank()) return null
         return runCatching { json.decodeFromString<List<TrapDescription>>(jsonString) }
-            .onFailure {
-                Log.e(
-                    TAG,
-                    "Failed to deserialize trap descriptions",
-                    it,
-                )
-            }
+            .onFailure { System.err.println("RoomTypeConverters: Failed to deserialize trap descriptions: ${it.message}") }
             .getOrNull()
     }
 
@@ -81,7 +66,7 @@ class RoomTypeConverters(
     fun toRoamingMonsterDescriptionList(jsonString: String?): List<RoamingMonsterDescription>? {
         if (jsonString.isNullOrBlank()) return null
         return runCatching { json.decodeFromString<List<RoamingMonsterDescription>>(jsonString) }
-            .onFailure { Log.e(TAG, "Failed to deserialize roaming monsters", it) }
+            .onFailure { System.err.println("RoomTypeConverters: Failed to deserialize roaming monsters: ${it.message}") }
             .getOrNull()
     }
 }

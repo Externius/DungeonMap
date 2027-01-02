@@ -126,7 +126,7 @@ internal object Encounter {
         difficulty[2] = thresholds[params.partyLevel][2] * params.partySize
         difficulty[3] = thresholds[params.partyLevel][3] * params.partySize
         val list = params.monsterList
-        val filteredMonsters = ArrayList(list)
+        val filteredMonsters = list.toMutableList()
         val sumXP = difficulty[params.dungeonDifficulty.index]
         return Pair(filteredMonsters, sumXP)
     }
